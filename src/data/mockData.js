@@ -160,4 +160,3 @@ export const supportQueue = [
   { ticket: 'SUP-408', merchant: 'BlinkMart Hyd', subject: 'Checkout failures spiking since 2:15 PM', priority: 'Urgent', wait: '7m' },
   { ticket: 'SUP-402', merchant: 'Surya Pharma', subject: 'Requesting GST invoice for October fees', priority: 'Low', wait: '2h' },
 ];
-+
