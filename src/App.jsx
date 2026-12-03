@@ -15,11 +15,14 @@ import {
   Columns2,
   Sparkles,
   Zap,
+  ScanSearch,
+  Lock,
 } from 'lucide-react';
 import { failedTransactions } from './data/mockData';
 import {
   WIDGET_CATALOG,
   PRESET_INTENTS,
+  DEFAULT_ENGINE_WEIGHTS,
   computeMorphRecipe,
 } from './engine/morphEngine';
 import {
@@ -35,7 +38,7 @@ import {
   SupportQueueWidget,
 } from './components/widgets/OpsWidgets';
 
-const STORAGE_KEY = 'webmorph_ops_signals_v1';
+const STORAGE_KEY = 'webmorph_ops_signals_v2';
 
 const WIDGET_COMPONENTS = {
   kpi_summary: KpiSummaryWidget,
@@ -54,8 +57,11 @@ const COL_SPAN_CLASSES = {
   5: 'lg:col-span-5',
   6: 'lg:col-span-6',
   7: 'lg:col-span-7',
+  8: 'lg:col-span-8',
   12: 'lg:col-span-12',
 };
+
+const SPAN_OPTIONS = [4, 6, 8, 12];
 
 const QUICK_PROMPTS = [
   'Why are HDFC UPI payments failing?',
@@ -75,7 +81,15 @@ const INITIAL_LIVE_STATE = {
 function loadSavedSignals() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pinnedIds: [], dismissedIds: [], interactionCounts: {} };
+    if (!raw) {
+      return {
+        pinnedIds: [],
+        dismissedIds: [],
+        interactionCounts: {},
+        lockedSpans: {},
+        engineWeights: { ...DEFAULT_ENGINE_WEIGHTS },
+      };
+    }
     const parsed = JSON.parse(raw);
     return {
       pinnedIds: Array.isArray(parsed.pinnedIds) ? parsed.pinnedIds : [],
@@ -84,9 +98,23 @@ function loadSavedSignals() {
         parsed.interactionCounts && typeof parsed.interactionCounts === 'object'
           ? parsed.interactionCounts
           : {},
+      lockedSpans:
+        parsed.lockedSpans && typeof parsed.lockedSpans === 'object'
+          ? parsed.lockedSpans
+          : {},
+      engineWeights:
+        parsed.engineWeights && typeof parsed.engineWeights === 'object'
+          ? { ...DEFAULT_ENGINE_WEIGHTS, ...parsed.engineWeights }
+          : { ...DEFAULT_ENGINE_WEIGHTS },
     };
   } catch {
-    return { pinnedIds: [], dismissedIds: [], interactionCounts: {} };
+    return {
+      pinnedIds: [],
+      dismissedIds: [],
+      interactionCounts: {},
+      lockedSpans: {},
+      engineWeights: { ...DEFAULT_ENGINE_WEIGHTS },
+    };
   }
 }
 
@@ -100,11 +128,16 @@ export default function App() {
   const [liveSpike, setLiveSpike] = useState(false);
   const [isStaticCompare, setIsStaticCompare] = useState(false);
   const [showInspector, setShowInspector] = useState(true);
+  const [showXray, setShowXray] = useState(false);
 
   const [pinnedIds, setPinnedIds] = useState(savedSignals.pinnedIds);
   const [dismissedIds, setDismissedIds] = useState(savedSignals.dismissedIds);
   const [interactionCounts, setInteractionCounts] = useState(
     savedSignals.interactionCounts
+  );
+  const [lockedSpans, setLockedSpans] = useState(savedSignals.lockedSpans);
+  const [engineWeights, setEngineWeights] = useState(
+    savedSignals.engineWeights
   );
   const [liveState, setLiveState] = useState(INITIAL_LIVE_STATE);
   const [lastFeedback, setLastFeedback] = useState('');
@@ -113,12 +146,18 @@ export default function App() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ pinnedIds, dismissedIds, interactionCounts })
+        JSON.stringify({
+          pinnedIds,
+          dismissedIds,
+          interactionCounts,
+          lockedSpans,
+          engineWeights,
+        })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [pinnedIds, dismissedIds, interactionCounts]);
+  }, [pinnedIds, dismissedIds, interactionCounts, lockedSpans, engineWeights]);
 
   const recipe = useMemo(
     () =>
@@ -128,7 +167,8 @@ export default function App() {
         urgencyMode,
         accessibleMode,
         liveSpike,
-        userSignals: { pinnedIds, dismissedIds, interactionCounts },
+        engineWeights,
+        userSignals: { pinnedIds, dismissedIds, interactionCounts, lockedSpans },
       }),
     [
       query,
@@ -136,9 +176,11 @@ export default function App() {
       urgencyMode,
       accessibleMode,
       liveSpike,
+      engineWeights,
       pinnedIds,
       dismissedIds,
       interactionCounts,
+      lockedSpans,
     ]
   );
 
@@ -146,13 +188,25 @@ export default function App() {
     if (!isStaticCompare) {
       return recipe.widgets.filter((w) => w.state !== 'hidden');
     }
-    return WIDGET_CATALOG.map((w) => ({
+    return WIDGET_CATALOG.map((w, idx) => ({
       ...w,
       score: 50,
+      scoreBreakdown: {
+        base: 50,
+        intentBoost: 0,
+        urgencyBoost: 0,
+        behaviorBoost: 0,
+        pinDelta: 0,
+        rawTotal: 50,
+        finalScore: 50,
+      },
       state: 'standard',
       colSpan: 6,
+      rowIndex: Math.floor(idx / 2) + 1,
+      constraintMode: 'STATIC-FIXED',
       isPinned: false,
       isDismissed: false,
+      lockedSpan: null,
       reason: 'Static legacy grid — no intent filtering or layout morphing',
     }));
   }, [isStaticCompare, recipe.widgets]);
@@ -209,15 +263,43 @@ export default function App() {
 
   function handleTogglePin(widgetId) {
     setDismissedIds((prev) => prev.filter((id) => id !== widgetId));
-    setPinnedIds((prev) =>
-      prev.includes(widgetId)
-        ? prev.filter((id) => id !== widgetId)
-        : [...prev, widgetId]
+    setPinnedIds((prev) => {
+      const exists = prev.includes(widgetId);
+      if (exists) {
+        setLockedSpans((spans) => {
+          const nextSpans = { ...spans };
+          delete nextSpans[widgetId];
+          return nextSpans;
+        });
+        return prev.filter((id) => id !== widgetId);
+      }
+      setLastFeedback(
+        `Constraint Solver locked "${widgetId}" — surrounding rows rebalanced to 12 cols.`
+      );
+      return [...prev, widgetId];
+    });
+  }
+
+  function handleSpanLockChange(widgetId, nextSpan) {
+    if (!pinnedIds.includes(widgetId)) {
+      setPinnedIds((prev) => [...prev, widgetId]);
+    }
+    setLockedSpans((prev) => ({
+      ...prev,
+      [widgetId]: nextSpan,
+    }));
+    setLastFeedback(
+      `Locked ${widgetId} to ${nextSpan}/12 cols — free modules repacked around constraint.`
     );
   }
 
   function handleDismiss(widgetId) {
     setPinnedIds((prev) => prev.filter((id) => id !== widgetId));
+    setLockedSpans((prev) => {
+      const nextSpans = { ...prev };
+      delete nextSpans[widgetId];
+      return nextSpans;
+    });
     setDismissedIds((prev) =>
       prev.includes(widgetId) ? prev : [...prev, widgetId]
     );
@@ -225,6 +307,14 @@ export default function App() {
 
   function handleRestore(widgetId) {
     setDismissedIds((prev) => prev.filter((id) => id !== widgetId));
+  }
+
+  function handleWeightChange(key, value) {
+    setIsStaticCompare(false);
+    setEngineWeights((prev) => ({
+      ...prev,
+      [key]: parseFloat(value),
+    }));
   }
 
   function handleWidgetAction(widgetId, actionType, payload) {
@@ -298,13 +388,15 @@ export default function App() {
     setPinnedIds([]);
     setDismissedIds([]);
     setInteractionCounts({});
+    setLockedSpans({});
+    setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
     setLiveState(INITIAL_LIVE_STATE);
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore
     }
-    setLastFeedback('Workspace & saved memory reset to Executive Overview.');
+    setLastFeedback('Workspace, constraint locks & weights reset to default.');
   }
 
   const totalLearnedSignals =
@@ -399,6 +491,18 @@ export default function App() {
                   Compare: Static UI
                 </>
               )}
+            </button>
+
+            <button
+              onClick={() => setShowXray((x) => !x)}
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                showXray
+                  ? 'border-white bg-white text-navy'
+                  : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
+              }`}
+            >
+              <ScanSearch className="h-3.5 w-3.5" />
+              Engine X-Ray
             </button>
 
             <button
@@ -507,6 +611,16 @@ export default function App() {
                 <span>
                   <strong className="text-navy">{recipe.visibleCount}</strong>{' '}
                   active · <strong>{recipe.hiddenCount}</strong> pruned
+                  {recipe.solverMeta.constraintsActive > 0 && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <strong className="text-navy">
+                        {recipe.solverMeta.constraintsActive}
+                      </strong>{' '}
+                      pinned
+                    </>
+                  )}
                 </span>
               )}
             </div>
@@ -627,6 +741,8 @@ export default function App() {
                     (widget.id === 'failed_txns' ||
                       widget.id === 'root_cause_logs');
 
+                  const b = widget.scoreBreakdown;
+
                   return (
                     <motion.section
                       key={widget.id}
@@ -638,9 +754,11 @@ export default function App() {
                       className={`${spanClass} border bg-surface flex flex-col ${
                         isUrgentCard
                           ? 'border-alert'
-                          : widget.state === 'expanded'
-                            ? 'border-navy'
-                            : 'border-hairline'
+                          : widget.isPinned
+                            ? 'border-navy ring-1 ring-navy/20'
+                            : widget.state === 'expanded'
+                              ? 'border-navy'
+                              : 'border-hairline'
                       }`}
                     >
                       {/* Widget Header */}
@@ -676,12 +794,33 @@ export default function App() {
 
                           {!isStaticCompare && (
                             <>
+                              {widget.isPinned && recipe.gridColumns === 12 && (
+                                <div className="hidden sm:flex items-center border border-navy bg-paper">
+                                  {SPAN_OPTIONS.map((sp) => (
+                                    <button
+                                      key={sp}
+                                      onClick={() =>
+                                        handleSpanLockChange(widget.id, sp)
+                                      }
+                                      title={`Lock span to ${sp}/12 columns`}
+                                      className={`px-1.5 py-0.5 font-mono-num text-[10px] cursor-pointer ${
+                                        widget.colSpan === sp
+                                          ? 'bg-navy text-white font-semibold'
+                                          : 'text-navy hover:bg-surface'
+                                      }`}
+                                    >
+                                      {sp}c
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+
                               <button
                                 onClick={() => handleTogglePin(widget.id)}
                                 title={
                                   widget.isPinned
-                                    ? 'Unpin widget'
-                                    : 'Pin widget to top'
+                                    ? 'Release constraint pin'
+                                    : 'Hard-pin widget to top row'
                                 }
                                 className={`border p-1 cursor-pointer transition-colors ${
                                   widget.isPinned
@@ -703,6 +842,24 @@ export default function App() {
                           )}
                         </div>
                       </div>
+
+                      {/* Engine X-Ray Telemetry Strip */}
+                      {showXray && (
+                        <div className="border-b border-navy/20 bg-navy-deep px-4 py-1.5 font-mono-num text-[10px] text-white flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            FORMULA: Base {b.base} + Intent {b.intentBoost} + Urgency{' '}
+                            {b.urgencyBoost} + Behavior {b.behaviorBoost}
+                            {b.pinDelta !== 0
+                              ? ` + Pin ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
+                              : ''}{' '}
+                            = <strong>{widget.score}/100</strong>
+                          </span>
+                          <span className="text-white/80">
+                            ROW {widget.rowIndex} · COL-{widget.colSpan}/12 ·{' '}
+                            {widget.constraintMode}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Widget Body */}
                       <div
@@ -754,14 +911,55 @@ export default function App() {
                 </button>
               </div>
 
+              {/* Live Engine Weight Tuners */}
+              <div className="border-b border-hairline bg-paper/80 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy">
+                    Scoring Multipliers
+                  </p>
+                  <button
+                    onClick={() =>
+                      setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS })
+                    }
+                    className="font-mono-num text-[10px] text-muted hover:text-navy underline cursor-pointer"
+                  >
+                    Default 1.0×
+                  </button>
+                </div>
+
+                {[
+                  { key: 'intent', label: 'Intent Weight' },
+                  { key: 'urgency', label: 'Urgency Weight' },
+                  { key: 'behavior', label: 'Behavior Weight' },
+                ].map(({ key, label }) => (
+                  <div key={key} className="space-y-1">
+                    <div className="flex items-center justify-between font-mono-num text-[10px]">
+                      <span className="text-ink">{label}</span>
+                      <span className="font-semibold text-navy">
+                        {engineWeights[key].toFixed(1)}×
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2.0"
+                      step="0.1"
+                      value={engineWeights[key]}
+                      onChange={(e) => handleWeightChange(key, e.target.value)}
+                      className="w-full accent-navy cursor-pointer h-1.5 bg-hairline"
+                    />
+                  </div>
+                ))}
+              </div>
+
               {/* Engine Decision Log */}
               <div className="border-b border-hairline bg-surface-subtle p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy">
-                    Layout Decisions
+                    Solver Decisions
                   </p>
                   <span className="font-mono-num text-[10px] text-ok">
-                    Memory: {totalLearnedSignals} signals saved
+                    Memory: {totalLearnedSignals} signals
                   </span>
                 </div>
                 {recipe.decisionLog.map((entry, idx) => (
@@ -775,7 +973,7 @@ export default function App() {
               </div>
 
               {/* All 8 Widget Scores */}
-              <div className="divide-y divide-hairline max-h-[540px] overflow-y-auto">
+              <div className="divide-y divide-hairline max-h-[440px] overflow-y-auto">
                 {recipe.widgets.map((w) => (
                   <div
                     key={w.id}
@@ -786,7 +984,10 @@ export default function App() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-navy truncate">
+                      <span className="text-xs font-semibold text-navy truncate flex items-center gap-1">
+                        {w.isPinned && (
+                          <Lock className="h-3 w-3 text-navy shrink-0" />
+                        )}
                         {w.title}
                       </span>
                       <span className="font-mono-num text-xs font-bold text-ink">
@@ -809,7 +1010,8 @@ export default function App() {
 
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <span className="font-mono-num text-[10px] uppercase text-muted">
-                        State: <strong className="text-ink">{w.state}</strong>
+                        <strong className="text-ink">{w.state}</strong>
+                        {w.colSpan > 0 ? ` · ${w.colSpan}/12c` : ''}
                       </span>
                       {w.isDismissed ? (
                         <button

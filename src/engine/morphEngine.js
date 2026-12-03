@@ -82,6 +82,12 @@ export const PRESET_INTENTS = [
   },
 ];
 
+export const DEFAULT_ENGINE_WEIGHTS = {
+  intent: 1.0,
+  urgency: 1.0,
+  behavior: 1.0,
+};
+
 const BASE_WEIGHTS = {
   overview: {
     kpi_summary: 96,
@@ -147,6 +153,12 @@ function clamp(num, min, max) {
   return Math.max(min, Math.min(max, Math.round(num)));
 }
 
+function deriveStateFromSpan(span, defaultState) {
+  if (span >= 8) return 'expanded';
+  if (span === 4) return 'compact';
+  return defaultState === 'expanded' && span >= 7 ? 'expanded' : 'standard';
+}
+
 export function detectIntentFromQuery(query = '') {
   const cleaned = query.trim().toLowerCase();
   if (!cleaned) {
@@ -172,55 +184,146 @@ export function detectIntentFromQuery(query = '') {
   };
 }
 
-function balanceGridSpans(visibleWidgets) {
-  const spanMap = {};
-  let i = 0;
+/**
+ * Constrained 12-Column Grid Solver
+ * Locks hard-pinned modules first (respecting user span constraints),
+ * then packs free modules into remaining row capacity with zero dead space.
+ */
+function solveConstrainedGrid(visibleWidgets, lockedSpans = {}) {
+  const pinnedQueue = visibleWidgets
+    .filter((w) => w.isPinned)
+    .map((w) => {
+      const preferredSpan =
+        lockedSpans[w.id] ||
+        (w.id === 'kpi_summary' && w.state === 'expanded'
+          ? 12
+          : w.state === 'expanded'
+            ? 8
+            : w.state === 'compact'
+              ? 4
+              : 6);
+      return {
+        ...w,
+        desiredSpan: preferredSpan,
+        constraintMode: 'HARD-PINNED',
+      };
+    });
 
-  while (i < visibleWidgets.length) {
-    const current = visibleWidgets[i];
+  const freeQueue = visibleWidgets
+    .filter((w) => !w.isPinned)
+    .map((w) => {
+      const desiredSpan =
+        w.id === 'kpi_summary' && w.state === 'expanded'
+          ? 12
+          : w.state === 'expanded'
+            ? 7
+            : w.state === 'compact'
+              ? 4
+              : 6;
+      return {
+        ...w,
+        desiredSpan,
+        constraintMode: 'SOLVER-PACKED',
+      };
+    });
 
-    if (current.id === 'kpi_summary' && current.state === 'expanded') {
-      spanMap[current.id] = 12;
-      i += 1;
-      continue;
+  const packed = [];
+  let rowIndex = 1;
+
+  while (pinnedQueue.length > 0 || freeQueue.length > 0) {
+    let remainingCols = 12;
+    const rowItems = [];
+
+    // 1. Place highest-priority hard-pinned constraint that fits this row
+    if (pinnedQueue.length > 0) {
+      const leadPin = pinnedQueue.shift();
+      const span = Math.min(12, leadPin.desiredSpan);
+      rowItems.push({ ...leadPin, colSpan: span, rowIndex });
+      remainingCols -= span;
+
+      // Pack any additional pinned items that still fit cleanly in this row
+      for (let i = 0; i < pinnedQueue.length && remainingCols >= 4; ) {
+        if (pinnedQueue[i].desiredSpan <= remainingCols) {
+          const nextPin = pinnedQueue.splice(i, 1)[0];
+          rowItems.push({
+            ...nextPin,
+            colSpan: nextPin.desiredSpan,
+            rowIndex,
+          });
+          remainingCols -= nextPin.desiredSpan;
+        } else {
+          i += 1;
+        }
+      }
     }
 
-    const remaining = visibleWidgets.length - i;
+    // 2. Fill remaining row capacity using best-fit unpinned modules
+    while (remainingCols >= 4 && freeQueue.length > 0) {
+      // If no pinned items are on this row and only 1 free widget remains total, stretch to 12
+      if (rowItems.length === 0 && freeQueue.length === 1) {
+        const solo = freeQueue.shift();
+        rowItems.push({ ...solo, colSpan: 12, rowIndex });
+        remainingCols = 0;
+        break;
+      }
 
-    if (remaining === 1) {
-      spanMap[current.id] = 12;
-      i += 1;
-      continue;
+      // Check for 3 compact items that pack cleanly as 4 + 4 + 4
+      if (
+        rowItems.length === 0 &&
+        freeQueue.length >= 3 &&
+        freeQueue[0].desiredSpan === 4 &&
+        freeQueue[1].desiredSpan === 4 &&
+        freeQueue[2].desiredSpan === 4
+      ) {
+        for (let k = 0; k < 3; k += 1) {
+          const item = freeQueue.shift();
+          rowItems.push({ ...item, colSpan: 4, rowIndex });
+        }
+        remainingCols = 0;
+        break;
+      }
+
+      // Find the highest-ranked free widget that fits within remainingCols
+      let fitIdx = freeQueue.findIndex((item) => item.desiredSpan <= remainingCols);
+      if (fitIdx === -1) {
+        // Fallback: take next free widget and compress it to remainingCols (minimum 4)
+        fitIdx = 0;
+      }
+
+      const candidate = freeQueue.splice(fitIdx, 1)[0];
+      const assignedSpan = Math.min(remainingCols, candidate.desiredSpan);
+      rowItems.push({ ...candidate, colSpan: assignedSpan, rowIndex });
+      remainingCols -= assignedSpan;
     }
 
-    if (
-      remaining >= 3 &&
-      visibleWidgets[i].state === 'compact' &&
-      visibleWidgets[i + 1].state === 'compact' &&
-      visibleWidgets[i + 2].state === 'compact'
-    ) {
-      spanMap[visibleWidgets[i].id] = 4;
-      spanMap[visibleWidgets[i + 1].id] = 4;
-      spanMap[visibleWidgets[i + 2].id] = 4;
-      i += 3;
-      continue;
+    // 3. Rebalance leftover slack (e.g., 1–3 cols) so every row sums strictly to 12 cols
+    if (remainingCols > 0 && rowItems.length > 0) {
+      const expandableIdx = rowItems.findLastIndex(
+        (item) => item.constraintMode !== 'HARD-PINNED'
+      );
+      const targetIdx =
+        expandableIdx !== -1 ? expandableIdx : rowItems.length - 1;
+      rowItems[targetIdx].colSpan += remainingCols;
     }
 
-    const next = visibleWidgets[i + 1];
-    if (current.state === 'expanded' && next.state !== 'expanded') {
-      spanMap[current.id] = 7;
-      spanMap[next.id] = 5;
-    } else if (next.state === 'expanded' && current.state !== 'expanded') {
-      spanMap[current.id] = 5;
-      spanMap[next.id] = 7;
-    } else {
-      spanMap[current.id] = 6;
-      spanMap[next.id] = 6;
+    for (const item of rowItems) {
+      packed.push({
+        ...item,
+        state:
+          item.constraintMode === 'HARD-PINNED' && lockedSpans[item.id]
+            ? deriveStateFromSpan(item.colSpan, item.state)
+            : deriveStateFromSpan(item.colSpan, item.state),
+      });
     }
-    i += 2;
+
+    rowIndex += 1;
   }
 
-  return spanMap;
+  return {
+    layout: packed,
+    rowCount: rowIndex - 1,
+    constraintsActive: visibleWidgets.filter((w) => w.isPinned).length,
+  };
 }
 
 export function computeMorphRecipe({
@@ -229,9 +332,20 @@ export function computeMorphRecipe({
   urgencyMode = 'auto',
   accessibleMode = false,
   liveSpike = false,
+  engineWeights = DEFAULT_ENGINE_WEIGHTS,
   userSignals = {},
 } = {}) {
-  const { pinnedIds = [], dismissedIds = [], interactionCounts = {} } = userSignals;
+  const {
+    pinnedIds = [],
+    dismissedIds = [],
+    interactionCounts = {},
+    lockedSpans = {},
+  } = userSignals;
+
+  const wIntent = Number(engineWeights?.intent ?? 1.0);
+  const wUrgency = Number(engineWeights?.urgency ?? 1.0);
+  const wBehavior = Number(engineWeights?.behavior ?? 1.0);
+
   const cleanedQuery = query.trim().toLowerCase();
 
   const detected = detectIntentFromQuery(cleanedQuery);
@@ -287,6 +401,14 @@ export function computeMorphRecipe({
     decisionLog.push(`Active workspace preset: "${presetMeta.label}".`);
   }
 
+  if (pinnedIds.length > 0) {
+    decisionLog.push(
+      `Constraint Solver: ${pinnedIds.length} pinned module${
+        pinnedIds.length > 1 ? 's' : ''
+      } locked; free grid rebalanced to 12 cols/row.`
+    );
+  }
+
   if (isCritical) {
     decisionLog.push('Elevated to Critical Alert mood — incident and rail telemetry prioritized.');
   } else if (themeMood === 'accessible') {
@@ -294,55 +416,76 @@ export function computeMorphRecipe({
   }
 
   const scoredWidgets = WIDGET_CATALOG.map((widget) => {
-    let score = weights[widget.id] ?? 50;
+    const rawBase = weights[widget.id] ?? 50;
+    const base = Math.round(rawBase * (0.65 + 0.35 * wIntent));
+    let intentBoost = 0;
+    let urgencyBoost = 0;
+    let behaviorBoost = 0;
+    let pinDelta = 0;
     const reasons = [];
 
     if (cleanedQuery) {
       const keywordHits = widget.keywords.filter((kw) => cleanedQuery.includes(kw));
       if (keywordHits.length > 0) {
-        const boost = Math.min(20, keywordHits.length * 10);
-        score += boost;
-        reasons.push(`Matched "${keywordHits[0]}" (+${boost})`);
+        intentBoost = Math.round(Math.min(20, keywordHits.length * 10) * wIntent);
+        reasons.push(`Matched "${keywordHits[0]}" (+${intentBoost})`);
       }
     }
 
     if (isCritical && ['failed_txns', 'root_cause_logs', 'gateway_health'].includes(widget.id)) {
-      score += 8;
-      reasons.push(liveSpike ? 'Live spike telemetry boost (+8)' : 'Critical urgency boost (+8)');
+      urgencyBoost = Math.round(10 * wUrgency);
+      reasons.push(
+        liveSpike
+          ? `Live spike urgency (+${urgencyBoost})`
+          : `Critical urgency (+${urgencyBoost})`
+      );
     }
 
     const interactions = interactionCounts[widget.id] || 0;
     if (interactions > 0) {
-      const freqBoost = Math.min(16, interactions * 4);
-      score += freqBoost;
-      reasons.push(`Frequent use ×${interactions} (+${freqBoost})`);
+      behaviorBoost = Math.round(Math.min(18, interactions * 4) * wBehavior);
+      reasons.push(`Behavior ×${interactions} (+${behaviorBoost})`);
     }
 
     const isPinned = pinnedIds.includes(widget.id);
     const isDismissed = dismissedIds.includes(widget.id);
 
     if (isPinned) {
-      score += 35;
-      reasons.push('Pinned by operator (+35)');
+      pinDelta = 35;
+      reasons.push('Hard-pinned constraint (+35)');
     }
     if (isDismissed) {
-      score -= 65;
+      pinDelta = -65;
       reasons.push('Dismissed by operator (-65)');
     }
 
-    const finalScore = clamp(score, 0, 100);
+    const rawTotal = base + intentBoost + urgencyBoost + behaviorBoost + pinDelta;
+    const finalScore = clamp(rawTotal, 0, 100);
 
     return {
       ...widget,
       score: finalScore,
+      scoreBreakdown: {
+        base,
+        intentBoost,
+        urgencyBoost,
+        behaviorBoost,
+        pinDelta,
+        rawTotal,
+        finalScore,
+      },
       isPinned,
       isDismissed,
+      lockedSpan: lockedSpans[widget.id] || null,
       reason:
         reasons.length > 0
           ? reasons.join(' · ')
           : `Core relevance for ${presetMeta.label}`,
     };
-  }).sort((a, b) => b.score - a.score);
+  }).sort((a, b) => {
+    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    return b.score - a.score;
+  });
 
   let visibleCount = 0;
 
@@ -352,6 +495,8 @@ export function computeMorphRecipe({
         ...widget,
         state: 'hidden',
         colSpan: 0,
+        rowIndex: 0,
+        constraintMode: 'DISMISSED',
         reason: 'Manually dismissed (can be restored in Inspector)',
       };
     }
@@ -363,12 +508,16 @@ export function computeMorphRecipe({
           ...widget,
           state: visibleCount === 1 ? 'expanded' : 'standard',
           colSpan: 1,
+          rowIndex: visibleCount,
+          constraintMode: widget.isPinned ? 'HARD-PINNED' : 'FOCUS-STACK',
         };
       }
       return {
         ...widget,
         state: 'hidden',
         colSpan: 0,
+        rowIndex: 0,
+        constraintMode: 'PRUNED',
         reason: 'Hidden to minimize cognitive load in Focus Mode',
       };
     }
@@ -378,6 +527,8 @@ export function computeMorphRecipe({
         ...widget,
         state: 'hidden',
         colSpan: 0,
+        rowIndex: 0,
+        constraintMode: 'PRUNED',
         reason: `Below relevance threshold (${widget.score}/100) for current task`,
       };
     }
@@ -409,20 +560,28 @@ export function computeMorphRecipe({
 
   const visibleWidgets = stagedWidgets.filter((w) => w.state !== 'hidden');
   const hiddenWidgets = stagedWidgets.filter((w) => w.state === 'hidden');
-  const balancedSpans =
-    gridColumns === 12 ? balanceGridSpans(visibleWidgets) : {};
 
-  const laidOutWidgets = stagedWidgets.map((w) =>
-    w.state === 'hidden'
-      ? w
-      : {
-          ...w,
-          colSpan: gridColumns === 1 ? 1 : balancedSpans[w.id] || w.colSpan,
-        }
-  );
+  let finalVisible = visibleWidgets;
+  let solverMeta = {
+    constraintsActive: visibleWidgets.filter((w) => w.isPinned).length,
+    rowCount: visibleWidgets.length,
+    packingEfficiency: '100%',
+  };
+
+  if (gridColumns === 12) {
+    const solved = solveConstrainedGrid(visibleWidgets, lockedSpans);
+    finalVisible = solved.layout;
+    solverMeta = {
+      constraintsActive: solved.constraintsActive,
+      rowCount: solved.rowCount,
+      packingEfficiency: '100%',
+    };
+  }
+
+  const laidOutWidgets = [...finalVisible, ...hiddenWidgets];
 
   decisionLog.push(
-    `Rendered ${visibleWidgets.length} active modules and pruned ${hiddenWidgets.length} low-relevance modules.`
+    `Solved ${finalVisible.length} active modules across ${solverMeta.rowCount} balanced rows (${hiddenWidgets.length} pruned).`
   );
 
   return {
@@ -433,8 +592,9 @@ export function computeMorphRecipe({
     density,
     gridColumns,
     widgets: laidOutWidgets,
-    visibleCount: visibleWidgets.length,
+    visibleCount: finalVisible.length,
     hiddenCount: hiddenWidgets.length,
+    solverMeta,
     decisionLog,
   };
 }
