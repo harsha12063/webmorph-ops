@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import {
   Search,
@@ -17,12 +17,17 @@ import {
   Zap,
   ScanSearch,
   Lock,
+  ShieldCheck,
+  ShieldAlert,
+  Flame,
+  Clock,
 } from 'lucide-react';
 import { failedTransactions } from './data/mockData';
 import {
   WIDGET_CATALOG,
   PRESET_INTENTS,
   DEFAULT_ENGINE_WEIGHTS,
+  BEHAVIOR_HALF_LIFE_MS,
   computeMorphRecipe,
 } from './engine/morphEngine';
 import {
@@ -38,7 +43,7 @@ import {
   SupportQueueWidget,
 } from './components/widgets/OpsWidgets';
 
-const STORAGE_KEY = 'webmorph_ops_signals_v2';
+const STORAGE_KEY = 'webmorph_ops_signals_v3';
 
 const WIDGET_COMPONENTS = {
   kpi_summary: KpiSummaryWidget,
@@ -78,6 +83,19 @@ const INITIAL_LIVE_STATE = {
   escalatedTickets: [],
 };
 
+function getLayoutSignature(recipe) {
+  if (!recipe) return '';
+  const visibleSig = recipe.widgets
+    .filter((w) => w.state !== 'hidden')
+    .map((w) => `${w.id}:${w.state}:${w.colSpan}`)
+    .join('|');
+  return `${recipe.themeMood}::${recipe.gridColumns}::${visibleSig}`;
+}
+
+function getWidgetTitle(widgetId) {
+  return WIDGET_CATALOG.find((w) => w.id === widgetId)?.title || widgetId;
+}
+
 function loadSavedSignals() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -85,19 +103,19 @@ function loadSavedSignals() {
       return {
         pinnedIds: [],
         dismissedIds: [],
-        interactionCounts: {},
+        behaviorEvents: [],
         lockedSpans: {},
         engineWeights: { ...DEFAULT_ENGINE_WEIGHTS },
       };
     }
     const parsed = JSON.parse(raw);
+    const cutoff = Date.now() - BEHAVIOR_HALF_LIFE_MS * 4;
     return {
       pinnedIds: Array.isArray(parsed.pinnedIds) ? parsed.pinnedIds : [],
       dismissedIds: Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : [],
-      interactionCounts:
-        parsed.interactionCounts && typeof parsed.interactionCounts === 'object'
-          ? parsed.interactionCounts
-          : {},
+      behaviorEvents: Array.isArray(parsed.behaviorEvents)
+        ? parsed.behaviorEvents.filter((ev) => ev && ev.timestamp > cutoff)
+        : [],
       lockedSpans:
         parsed.lockedSpans && typeof parsed.lockedSpans === 'object'
           ? parsed.lockedSpans
@@ -111,7 +129,7 @@ function loadSavedSignals() {
     return {
       pinnedIds: [],
       dismissedIds: [],
-      interactionCounts: {},
+      behaviorEvents: [],
       lockedSpans: {},
       engineWeights: { ...DEFAULT_ENGINE_WEIGHTS },
     };
@@ -132,8 +150,8 @@ export default function App() {
 
   const [pinnedIds, setPinnedIds] = useState(savedSignals.pinnedIds);
   const [dismissedIds, setDismissedIds] = useState(savedSignals.dismissedIds);
-  const [interactionCounts, setInteractionCounts] = useState(
-    savedSignals.interactionCounts
+  const [behaviorEvents, setBehaviorEvents] = useState(
+    savedSignals.behaviorEvents
   );
   const [lockedSpans, setLockedSpans] = useState(savedSignals.lockedSpans);
   const [engineWeights, setEngineWeights] = useState(
@@ -142,6 +160,38 @@ export default function App() {
   const [liveState, setLiveState] = useState(INITIAL_LIVE_STATE);
   const [lastFeedback, setLastFeedback] = useState('');
 
+  // Exponential decay clock + Anti-Thrash Focus Lock state
+  const [nowTs, setNowTs] = useState(() => Date.now());
+  const [antiThrashEnabled, setAntiThrashEnabled] = useState(true);
+  const [hoveredWidgetId, setHoveredWidgetId] = useState(null);
+  const [demoLockWidgetId, setDemoLockWidgetId] = useState(null);
+  const [stableStates, setStableStates] = useState({});
+
+  const bypassLockRef = useRef(false);
+  const demoTimerRef = useRef(null);
+
+  // Tick decay clock every 3s while active behavioral signals exist
+  useEffect(() => {
+    if (behaviorEvents.length === 0) return undefined;
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNowTs(current);
+      setBehaviorEvents((prev) => {
+        const fresh = prev.filter(
+          (ev) => current - ev.timestamp < BEHAVIOR_HALF_LIFE_MS * 4
+        );
+        return fresh.length === prev.length ? prev : fresh;
+      });
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [behaviorEvents.length]);
+
+  useEffect(() => {
+    return () => {
+      if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -149,7 +199,7 @@ export default function App() {
         JSON.stringify({
           pinnedIds,
           dismissedIds,
-          interactionCounts,
+          behaviorEvents,
           lockedSpans,
           engineWeights,
         })
@@ -157,9 +207,10 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [pinnedIds, dismissedIds, interactionCounts, lockedSpans, engineWeights]);
+  }, [pinnedIds, dismissedIds, behaviorEvents, lockedSpans, engineWeights]);
 
-  const recipe = useMemo(
+  // Live recipe computed continuously by the Morph Engine
+  const liveRecipe = useMemo(
     () =>
       computeMorphRecipe({
         query,
@@ -168,7 +219,9 @@ export default function App() {
         accessibleMode,
         liveSpike,
         engineWeights,
-        userSignals: { pinnedIds, dismissedIds, interactionCounts, lockedSpans },
+        userSignals: { pinnedIds, dismissedIds, behaviorEvents, lockedSpans },
+        previousStates: stableStates,
+        nowTs,
       }),
     [
       query,
@@ -179,10 +232,66 @@ export default function App() {
       engineWeights,
       pinnedIds,
       dismissedIds,
-      interactionCounts,
+      behaviorEvents,
       lockedSpans,
+      stableStates,
+      nowTs,
     ]
   );
+
+  // Committed recipe rendered on screen (frozen during Anti-Thrash Focus Lock)
+  const [committedRecipe, setCommittedRecipe] = useState(liveRecipe);
+  const activeLockWidgetId = antiThrashEnabled
+    ? demoLockWidgetId || hoveredWidgetId
+    : null;
+
+  const hasQueuedMorph =
+    !isStaticCompare &&
+    Boolean(activeLockWidgetId) &&
+    getLayoutSignature(liveRecipe) !== getLayoutSignature(committedRecipe);
+
+  useEffect(() => {
+    const layoutChanged =
+      getLayoutSignature(liveRecipe) !== getLayoutSignature(committedRecipe);
+
+    if (!activeLockWidgetId || !layoutChanged || bypassLockRef.current) {
+      bypassLockRef.current = false;
+      setCommittedRecipe(liveRecipe);
+
+      setStableStates((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const w of liveRecipe.widgets) {
+          if (next[w.id] !== w.state) {
+            next[w.id] = w.state;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+  }, [liveRecipe, committedRecipe, activeLockWidgetId]);
+
+  const recipe = committedRecipe;
+
+  // Human-readable diff of what's queued behind the Focus Lock
+  const queuedDiffs = useMemo(() => {
+    if (!hasQueuedMorph) return [];
+    const committedMap = Object.fromEntries(
+      committedRecipe.widgets.map((w) => [w.id, w])
+    );
+    const diffs = [];
+    for (const nextW of liveRecipe.widgets) {
+      const curW = committedMap[nextW.id];
+      if (!curW) continue;
+      if (curW.state !== nextW.state || curW.colSpan !== nextW.colSpan) {
+        diffs.push(
+          `${nextW.title.split(' ')[0]}: ${curW.state}(${curW.colSpan}c) → ${nextW.state}(${nextW.colSpan}c)`
+        );
+      }
+    }
+    return diffs.slice(0, 3);
+  }, [hasQueuedMorph, committedRecipe, liveRecipe]);
 
   const displayedWidgets = useMemo(() => {
     if (!isStaticCompare) {
@@ -191,6 +300,8 @@ export default function App() {
     return WIDGET_CATALOG.map((w, idx) => ({
       ...w,
       score: 50,
+      behaviorHeat: 0,
+      hysteresisHeld: false,
       scoreBreakdown: {
         base: 50,
         intentBoost: 0,
@@ -214,7 +325,51 @@ export default function App() {
   const isAlertMood = !isStaticCompare && recipe.themeMood === 'alert';
   const isFocusMood = !isStaticCompare && recipe.themeMood === 'accessible';
 
+  function flushQueuedMorphNow() {
+    if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
+    setDemoLockWidgetId(null);
+    bypassLockRef.current = true;
+    setCommittedRecipe(liveRecipe);
+    setLastFeedback('Focus Lock released — queued morph applied cleanly.');
+  }
+
+  function handleDemoFocusLock() {
+    setIsStaticCompare(false);
+    setAccessibleMode(false);
+    setAntiThrashEnabled(true);
+    const targetId =
+      displayedWidgets.find((w) => w.id === 'failed_txns')?.id ||
+      displayedWidgets[0]?.id ||
+      'kpi_summary';
+
+    setDemoLockWidgetId(targetId);
+    setNowTs(Date.now());
+    setBehaviorEvents((prev) => [
+      ...prev,
+      {
+        widgetId: 'failed_txns',
+        actionType: 'retry_burst',
+        weight: 16,
+        timestamp: Date.now(),
+      },
+    ]);
+    setLiveSpike(true);
+    setLastFeedback(
+      `Anti-Thrash Demo: Locked "${getWidgetTitle(targetId)}" for 4s while spike arrived — layout queued safely.`
+    );
+
+    if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
+    demoTimerRef.current = setTimeout(() => {
+      setDemoLockWidgetId(null);
+      setLastFeedback(
+        'Anti-Thrash Demo: Lock released — queued Incident morph applied without interrupting active clicks.'
+      );
+    }, 4000);
+  }
+
   function handleQueryChange(nextText) {
+    bypassLockRef.current = true;
+    setDemoLockWidgetId(null);
     setIsStaticCompare(false);
     setQuery(nextText);
     if (nextText.trim() && accessibleMode) {
@@ -223,6 +378,8 @@ export default function App() {
   }
 
   function handlePresetSelect(presetId) {
+    bypassLockRef.current = true;
+    setDemoLockWidgetId(null);
     setIsStaticCompare(false);
     setLiveSpike(false);
     setQuery('');
@@ -231,6 +388,8 @@ export default function App() {
   }
 
   function handleToggleFocus() {
+    bypassLockRef.current = true;
+    setDemoLockWidgetId(null);
     setIsStaticCompare(false);
     if (accessibleMode) {
       setAccessibleMode(false);
@@ -262,6 +421,7 @@ export default function App() {
   }
 
   function handleTogglePin(widgetId) {
+    bypassLockRef.current = true;
     setDismissedIds((prev) => prev.filter((id) => id !== widgetId));
     setPinnedIds((prev) => {
       const exists = prev.includes(widgetId);
@@ -274,13 +434,14 @@ export default function App() {
         return prev.filter((id) => id !== widgetId);
       }
       setLastFeedback(
-        `Constraint Solver locked "${widgetId}" — surrounding rows rebalanced to 12 cols.`
+        `Constraint Solver locked "${getWidgetTitle(widgetId)}" — surrounding rows rebalanced to 12 cols.`
       );
       return [...prev, widgetId];
     });
   }
 
   function handleSpanLockChange(widgetId, nextSpan) {
+    bypassLockRef.current = true;
     if (!pinnedIds.includes(widgetId)) {
       setPinnedIds((prev) => [...prev, widgetId]);
     }
@@ -289,11 +450,12 @@ export default function App() {
       [widgetId]: nextSpan,
     }));
     setLastFeedback(
-      `Locked ${widgetId} to ${nextSpan}/12 cols — free modules repacked around constraint.`
+      `Locked ${getWidgetTitle(widgetId)} to ${nextSpan}/12 cols — free modules repacked around constraint.`
     );
   }
 
   function handleDismiss(widgetId) {
+    bypassLockRef.current = true;
     setPinnedIds((prev) => prev.filter((id) => id !== widgetId));
     setLockedSpans((prev) => {
       const nextSpans = { ...prev };
@@ -306,10 +468,12 @@ export default function App() {
   }
 
   function handleRestore(widgetId) {
+    bypassLockRef.current = true;
     setDismissedIds((prev) => prev.filter((id) => id !== widgetId));
   }
 
   function handleWeightChange(key, value) {
+    bypassLockRef.current = true;
     setIsStaticCompare(false);
     setEngineWeights((prev) => ({
       ...prev,
@@ -318,10 +482,15 @@ export default function App() {
   }
 
   function handleWidgetAction(widgetId, actionType, payload) {
-    setInteractionCounts((prev) => ({
+    const now = Date.now();
+    const actionWeight =
+      actionType === 'retry_all' || actionType === 'toggle_reroute' ? 12 : 8;
+
+    setNowTs(now);
+    setBehaviorEvents((prev) => [
       ...prev,
-      [widgetId]: (prev[widgetId] || 0) + 1,
-    }));
+      { widgetId, actionType, weight: actionWeight, timestamp: now },
+    ]);
 
     if (actionType === 'retry_all') {
       setLiveState((prev) => ({
@@ -329,7 +498,7 @@ export default function App() {
         retriedIds: failedTransactions.map((t) => t.id),
       }));
       setLastFeedback(
-        'Re-queued all failed UPI/Card transactions · +4 behavioral boost saved.'
+        'Re-queued all failed UPI/Card txns · +12 decaying heat propagated to correlated logs & rail health.'
       );
     } else if (actionType === 'retry_one') {
       setLiveState((prev) => ({
@@ -339,7 +508,7 @@ export default function App() {
           : [...prev.retriedIds, payload],
       }));
       setLastFeedback(
-        `Retried ${payload} · Morph Engine recorded operator focus.`
+        `Retried ${payload} · +8 behavioral heat logged (Focus Lock protecting active table).`
       );
     } else if (actionType === 'toggle_reroute') {
       setLiveState((prev) => {
@@ -379,6 +548,10 @@ export default function App() {
   }
 
   function handleResetSession() {
+    if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
+    bypassLockRef.current = true;
+    setDemoLockWidgetId(null);
+    setHoveredWidgetId(null);
     setQuery('');
     setActivePreset('overview');
     setUrgencyMode('auto');
@@ -387,8 +560,9 @@ export default function App() {
     setIsStaticCompare(false);
     setPinnedIds([]);
     setDismissedIds([]);
-    setInteractionCounts({});
+    setBehaviorEvents([]);
     setLockedSpans({});
+    setStableStates({});
     setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
     setLiveState(INITIAL_LIVE_STATE);
     try {
@@ -396,13 +570,11 @@ export default function App() {
     } catch {
       // Ignore
     }
-    setLastFeedback('Workspace, constraint locks & weights reset to default.');
+    setLastFeedback('Workspace, behavioral decay memory & constraint locks reset.');
   }
 
   const totalLearnedSignals =
-    pinnedIds.length +
-    dismissedIds.length +
-    Object.values(interactionCounts).reduce((a, b) => a + b, 0);
+    pinnedIds.length + dismissedIds.length + behaviorEvents.length;
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col">
@@ -506,7 +678,31 @@ export default function App() {
             </button>
 
             <button
+              onClick={() => setAntiThrashEnabled((a) => !a)}
+              title="Prevents layout shifts while hovering or clicking inside a widget"
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                hasQueuedMorph
+                  ? 'border-warn bg-warn text-white'
+                  : antiThrashEnabled
+                    ? 'border-white/50 bg-navy-deep text-white hover:border-white'
+                    : 'border-white/20 bg-navy-deep/50 text-white/50 hover:border-white/50'
+              }`}
+            >
+              {hasQueuedMorph ? (
+                <ShieldAlert className="h-3.5 w-3.5" />
+              ) : (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              )}
+              {hasQueuedMorph
+                ? 'Focus Lock: Queued'
+                : antiThrashEnabled
+                  ? 'Focus Lock: On'
+                  : 'Focus Lock: Off'}
+            </button>
+
+            <button
               onClick={() => {
+                bypassLockRef.current = true;
                 setIsStaticCompare(false);
                 setUrgencyMode((u) => (u === 'critical' ? 'auto' : 'critical'));
               }}
@@ -591,7 +787,7 @@ export default function App() {
               />
               {query && (
                 <button
-                  onClick={() => setQuery('')}
+                  onClick={() => handleQueryChange('')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
                   aria-label="Clear intent query"
                 >
@@ -670,6 +866,33 @@ export default function App() {
 
       {/* Main Workspace + Live Morph Inspector */}
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 py-5">
+        {/* Anti-Thrash Queued Morph Banner */}
+        {hasQueuedMorph && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-warn bg-warn/10 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-warn" />
+              <span className="font-mono-num font-semibold uppercase tracking-wider text-warn">
+                Anti-Thrash Focus Lock:
+              </span>
+              <span className="text-ink">
+                Protecting active pointer on{' '}
+                <strong>{getWidgetTitle(activeLockWidgetId)}</strong>. Queued:{' '}
+                <span className="font-mono-num text-[11px]">
+                  {queuedDiffs.length > 0
+                    ? queuedDiffs.join(' · ')
+                    : 'Layout transition pending cursor exit'}
+                </span>
+              </span>
+            </div>
+            <button
+              onClick={flushQueuedMorphNow}
+              className="border border-navy bg-navy px-3 py-1 text-[11px] font-medium text-white hover:bg-navy-deep cursor-pointer"
+            >
+              Apply Queued Morph Now
+            </button>
+          </div>
+        )}
+
         {/* Intent Context & Feedback Bar */}
         <div
           className={`mb-4 flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 ${
@@ -741,34 +964,51 @@ export default function App() {
                     (widget.id === 'failed_txns' ||
                       widget.id === 'root_cause_logs');
 
+                  const isCardProtected =
+                    hasQueuedMorph && activeLockWidgetId === widget.id;
+
                   const b = widget.scoreBreakdown;
 
                   return (
                     <motion.section
                       key={widget.id}
                       layout
+                      onMouseEnter={() => {
+                        if (antiThrashEnabled && !isStaticCompare) {
+                          setHoveredWidgetId(widget.id);
+                        }
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredWidgetId((prev) =>
+                          prev === widget.id ? null : prev
+                        );
+                      }}
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.97 }}
                       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                       className={`${spanClass} border bg-surface flex flex-col ${
-                        isUrgentCard
-                          ? 'border-alert'
-                          : widget.isPinned
-                            ? 'border-navy ring-1 ring-navy/20'
-                            : widget.state === 'expanded'
-                              ? 'border-navy'
-                              : 'border-hairline'
+                        isCardProtected
+                          ? 'border-warn ring-2 ring-warn/30'
+                          : isUrgentCard
+                            ? 'border-alert'
+                            : widget.isPinned
+                              ? 'border-navy ring-1 ring-navy/20'
+                              : widget.state === 'expanded'
+                                ? 'border-navy'
+                                : 'border-hairline'
                       }`}
                     >
                       {/* Widget Header */}
                       <div
                         className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 ${
-                          isUrgentCard
-                            ? 'border-alert/30 bg-alert/5'
-                            : widget.state === 'expanded'
-                              ? 'border-navy/20 bg-surface-subtle'
-                              : 'border-hairline bg-paper/60'
+                          isCardProtected
+                            ? 'border-warn/40 bg-warn/10'
+                            : isUrgentCard
+                              ? 'border-alert/30 bg-alert/5'
+                              : widget.state === 'expanded'
+                                ? 'border-navy/20 bg-surface-subtle'
+                                : 'border-hairline bg-paper/60'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -783,9 +1023,24 @@ export default function App() {
                           >
                             {widget.title}
                           </h2>
+                          {isCardProtected && (
+                            <span className="font-mono-num bg-warn px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white">
+                              Focus Locked
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1.5">
+                          {widget.behaviorHeat > 0 && !isStaticCompare && (
+                            <span
+                              title="Live exponentially decaying behavioral heat (45s half-life)"
+                              className="inline-flex items-center gap-0.5 font-mono-num border border-ok/40 bg-ok/10 px-1.5 py-0.5 text-[10px] font-medium text-ok"
+                            >
+                              <Flame className="h-2.5 w-2.5" />+
+                              {widget.behaviorHeat}
+                            </span>
+                          )}
+
                           <span className="font-mono-num border border-hairline bg-surface px-1.5 py-0.5 text-[10px] uppercase text-muted">
                             {isStaticCompare
                               ? 'static'
@@ -848,7 +1103,7 @@ export default function App() {
                         <div className="border-b border-navy/20 bg-navy-deep px-4 py-1.5 font-mono-num text-[10px] text-white flex flex-wrap items-center justify-between gap-2">
                           <span>
                             FORMULA: Base {b.base} + Intent {b.intentBoost} + Urgency{' '}
-                            {b.urgencyBoost} + Behavior {b.behaviorBoost}
+                            {b.urgencyBoost} + Decay {b.behaviorBoost}
                             {b.pinDelta !== 0
                               ? ` + Pin ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
                               : ''}{' '}
@@ -856,7 +1111,9 @@ export default function App() {
                           </span>
                           <span className="text-white/80">
                             ROW {widget.rowIndex} · COL-{widget.colSpan}/12 ·{' '}
-                            {widget.constraintMode}
+                            {widget.hysteresisHeld
+                              ? 'HYSTERESIS-HELD'
+                              : widget.constraintMode}
                           </span>
                         </div>
                       )}
@@ -911,6 +1168,37 @@ export default function App() {
                 </button>
               </div>
 
+              {/* Anti-Thrash & Decay Guard Controls */}
+              <div className="border-b border-hairline bg-surface-subtle p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy flex items-center gap-1.5">
+                    <Clock className="h-3 w-3" />
+                    Anti-Thrash & Decay (τ½ 45s)
+                  </p>
+                  <span
+                    className={`font-mono-num text-[10px] font-semibold ${
+                      hasQueuedMorph ? 'text-warn' : 'text-ok'
+                    }`}
+                  >
+                    {hasQueuedMorph
+                      ? 'MORPH QUEUED'
+                      : activeLockWidgetId
+                        ? 'POINTER GUARDED'
+                        : 'READY'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted leading-snug">
+                  Hovering inside any card holds reactive shifts until cursor
+                  exit. Hysteresis band: ±4 pts.
+                </p>
+                <button
+                  onClick={handleDemoFocusLock}
+                  className="w-full border border-navy bg-navy px-2.5 py-1.5 font-mono-num text-[11px] font-medium text-white hover:bg-navy-deep cursor-pointer"
+                >
+                  Test Focus Lock (4s Queued Spike)
+                </button>
+              </div>
+
               {/* Live Engine Weight Tuners */}
               <div className="border-b border-hairline bg-paper/80 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -918,9 +1206,10 @@ export default function App() {
                     Scoring Multipliers
                   </p>
                   <button
-                    onClick={() =>
-                      setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS })
-                    }
+                    onClick={() => {
+                      bypassLockRef.current = true;
+                      setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
+                    }}
                     className="font-mono-num text-[10px] text-muted hover:text-navy underline cursor-pointer"
                   >
                     Default 1.0×
@@ -973,7 +1262,7 @@ export default function App() {
               </div>
 
               {/* All 8 Widget Scores */}
-              <div className="divide-y divide-hairline max-h-[440px] overflow-y-auto">
+              <div className="divide-y divide-hairline max-h-[380px] overflow-y-auto">
                 {recipe.widgets.map((w) => (
                   <div
                     key={w.id}
@@ -1012,6 +1301,7 @@ export default function App() {
                       <span className="font-mono-num text-[10px] uppercase text-muted">
                         <strong className="text-ink">{w.state}</strong>
                         {w.colSpan > 0 ? ` · ${w.colSpan}/12c` : ''}
+                        {w.behaviorHeat > 0 ? ` · 🔥+${w.behaviorHeat}` : ''}
                       </span>
                       {w.isDismissed ? (
                         <button
