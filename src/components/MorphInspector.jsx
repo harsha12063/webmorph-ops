@@ -28,29 +28,29 @@ export function MorphInspector({
   onClose,
 }) {
   return (
-    <aside className="border border-navy bg-surface">
-      <div className="flex items-center justify-between border-b border-navy bg-navy px-4 py-3 text-white">
-        <div>
-          <p className="font-mono-num text-[10px] uppercase tracking-widest text-white/70">
-            Live Engine Telemetry
-          </p>
-          <h3 className="text-sm font-semibold">Morph Inspector</h3>
+    <aside className="border border-hairline bg-surface">
+      <div className="flex items-center justify-between border-b border-hairline bg-surface-subtle px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <h3 className="text-xs font-semibold text-navy">Inspector</h3>
+          <span className="font-mono-num text-[10px] text-muted">
+            {totalLearnedSignals} signals
+          </span>
         </div>
         <button
           onClick={onClose}
-          className="border border-white/30 p-1 text-white/80 hover:border-white hover:text-white cursor-pointer"
+          className="p-1 text-muted hover:text-ink cursor-pointer"
           aria-label="Close inspector"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      {/* Anti-Thrash & Decay Guard Controls */}
-      <div className="border-b border-hairline bg-surface-subtle p-3.5 space-y-2">
+      {/* Anti-Thrash & Decay Guard */}
+      <div className="border-b border-hairline p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy flex items-center gap-1.5">
-            <Clock className="h-3 w-3" />
-            Anti-Thrash & Decay (τ½ 45s)
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
+            <Clock className="h-3 w-3 text-navy" />
+            Focus Lock & Decay (τ½ 45s)
           </p>
           <span
             className={`font-mono-num text-[10px] font-semibold ${
@@ -58,42 +58,42 @@ export function MorphInspector({
             }`}
           >
             {hasQueuedMorph
-              ? 'MORPH QUEUED'
+              ? 'Queued'
               : activeLockWidgetId
-                ? 'POINTER GUARDED'
-                : 'READY'}
+                ? 'Guarded'
+                : 'Ready'}
           </span>
         </div>
         <p className="text-[11px] text-muted leading-snug">
-          Hovering inside any card holds reactive shifts until cursor exit.
-          Hysteresis band: ±4 pts.
+          Pointer hover pauses reactive layout shifts until exit. Hysteresis
+          band: ±4 pts.
         </p>
         <button
           onClick={onDemoFocusLock}
-          className="w-full border border-navy bg-navy px-2.5 py-1.5 font-mono-num text-[11px] font-medium text-white hover:bg-navy-deep cursor-pointer"
+          className="w-full border border-navy bg-surface px-2.5 py-1.5 font-mono-num text-[11px] font-medium text-navy hover:bg-navy hover:text-white transition-colors cursor-pointer"
         >
-          Test Focus Lock (4s Queued Spike)
+          Test Focus Lock (4s Spike)
         </button>
       </div>
 
-      {/* Live Engine Weight Tuners */}
-      <div className="border-b border-hairline bg-paper/80 p-3.5 space-y-2.5">
+      {/* Scoring Multipliers */}
+      <div className="border-b border-hairline bg-paper/50 p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy">
-            Scoring Multipliers
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-muted">
+            Scoring Weights
           </p>
           <button
             onClick={onResetWeights}
             className="font-mono-num text-[10px] text-muted hover:text-navy underline cursor-pointer"
           >
-            Default 1.0×
+            Reset 1.0×
           </button>
         </div>
 
         {[
-          { key: 'intent', label: 'Intent Weight' },
-          { key: 'urgency', label: 'Urgency Weight' },
-          { key: 'behavior', label: 'Behavior Weight' },
+          { key: 'intent', label: 'Intent' },
+          { key: 'urgency', label: 'Urgency' },
+          { key: 'behavior', label: 'Behavior' },
         ].map(({ key, label }) => (
           <div key={key} className="space-y-1">
             <div className="flex items-center justify-between font-mono-num text-[10px]">
@@ -109,46 +109,46 @@ export function MorphInspector({
               step="0.1"
               value={engineWeights[key]}
               onChange={(e) => onWeightChange(key, e.target.value)}
-              className="w-full accent-navy cursor-pointer h-1.5 bg-hairline"
+              className="w-full accent-navy cursor-pointer h-1 bg-hairline"
             />
           </div>
         ))}
       </div>
 
-      {/* Time-Travel Morph History & Rollback */}
-      <div className="border-b border-hairline bg-surface p-3.5 space-y-2">
+      {/* Time-Travel History */}
+      <div className="border-b border-hairline p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy flex items-center gap-1.5">
-            <History className="h-3 w-3" />
-            Time-Travel Diff ({morphHistory.length})
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
+            <History className="h-3 w-3 text-navy" />
+            History ({morphHistory.length})
           </p>
           <span className="font-mono-num text-[10px] text-muted">
-            Immutable snapshots
+            Snapshots
           </span>
         </div>
 
         {morphHistory.length === 0 ? (
           <p className="text-[11px] text-muted leading-snug">
-            Switch presets, drag weights, or trigger a Z-score spike to capture
-            structural layout diffs and enable 1-click rollback.
+            Layout transitions are captured here with structural diffs and
+            one-click rollback.
           </p>
         ) : (
-          <div className="space-y-1.5 max-h-[165px] overflow-y-auto pr-0.5">
+          <div className="space-y-1.5 max-h-[150px] overflow-y-auto pr-0.5">
             {morphHistory.slice(0, 6).map((snap) => (
               <div
                 key={snap.id}
                 className="border border-hairline bg-paper p-2 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-num text-[10px] font-semibold text-navy truncate">
+                  <span className="font-mono-num text-[10px] font-medium text-ink truncate">
                     {snap.label} · {formatClockTime(snap.timestamp)}
                   </span>
                   <button
                     onClick={() => onRollback(snap)}
-                    className="inline-flex items-center gap-1 border border-navy bg-surface px-1.5 py-0.5 font-mono-num text-[9px] font-semibold text-navy hover:bg-navy hover:text-white cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 border border-hairline bg-surface px-1.5 py-0.5 font-mono-num text-[9px] font-semibold text-navy hover:border-navy cursor-pointer shrink-0"
                   >
                     <RotateCcw className="h-2.5 w-2.5" />
-                    Rollback
+                    Restore
                   </button>
                 </div>
                 {snap.diffs.length > 0 && (
@@ -162,83 +162,78 @@ export function MorphInspector({
         )}
       </div>
 
-      {/* Engine Decision Log */}
-      <div className="border-b border-hairline bg-surface-subtle p-3.5 space-y-1.5">
-        <div className="flex items-center justify-between">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy">
-            Solver Decisions
-          </p>
-          <span className="font-mono-num text-[10px] text-ok">
-            Memory: {totalLearnedSignals} signals
-          </span>
-        </div>
+      {/* Solver Log */}
+      <div className="border-b border-hairline bg-paper/50 p-3 space-y-1">
+        <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-muted">
+          Solver Log
+        </p>
         {recipe.decisionLog.map((entry, idx) => (
           <p
             key={idx}
-            className="font-mono-num text-[11px] leading-relaxed text-ink"
+            className="font-mono-num text-[10.5px] leading-relaxed text-ink"
           >
-            → {entry}
+            {entry}
           </p>
         ))}
       </div>
 
-      {/* All 8 Widget Scores */}
+      {/* Module Scores */}
       <div className="divide-y divide-hairline max-h-[340px] overflow-y-auto">
         {recipe.widgets.map((w) => (
           <div
             key={w.id}
-            className={`p-3 space-y-1.5 ${
-              w.state === 'hidden' ? 'bg-paper/70 opacity-75' : 'bg-surface'
+            className={`px-3 py-2.5 space-y-1.5 ${
+              w.state === 'hidden' ? 'bg-paper/60 opacity-70' : 'bg-surface'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-navy truncate flex items-center gap-1">
+              <span className="text-xs font-medium text-ink truncate flex items-center gap-1">
                 {w.isPinned && (
-                  <Lock className="h-3 w-3 text-navy shrink-0" />
+                  <Lock className="h-2.5 w-2.5 text-navy shrink-0" />
                 )}
                 {w.title}
               </span>
-              <span className="font-mono-num text-xs font-bold text-ink">
-                {w.score}/100
+              <span className="font-mono-num text-[11px] font-semibold text-navy">
+                {w.score}
               </span>
             </div>
 
-            <div className="h-1.5 w-full bg-paper border border-hairline">
+            <div className="h-1 w-full bg-paper">
               <div
                 className={`h-full transition-all duration-300 ${
                   w.state === 'hidden'
-                    ? 'bg-muted/40'
+                    ? 'bg-muted/35'
                     : w.score >= 85
                       ? 'bg-navy'
-                      : 'bg-navy/60'
+                      : 'bg-navy/55'
                 }`}
                 style={{ width: `${w.score}%` }}
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <span className="font-mono-num text-[10px] uppercase text-muted">
-                <strong className="text-ink">{w.state}</strong>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-num text-[10px] text-muted">
+                {w.state}
                 {w.colSpan > 0 ? ` · ${w.colSpan}/12c` : ''}
-                {w.behaviorHeat > 0 ? ` · 🔥+${w.behaviorHeat}` : ''}
+                {w.behaviorHeat > 0 ? ` · +${w.behaviorHeat} decay` : ''}
               </span>
               {w.isDismissed ? (
                 <button
                   onClick={() => onRestore(w.id)}
-                  className="font-mono-num text-[10px] font-semibold text-navy underline cursor-pointer"
+                  className="font-mono-num text-[10px] font-medium text-navy hover:underline cursor-pointer"
                 >
                   Restore
                 </button>
               ) : (
                 <button
                   onClick={() => onTogglePin(w.id)}
-                  className="font-mono-num text-[10px] font-semibold text-navy underline cursor-pointer"
+                  className="font-mono-num text-[10px] font-medium text-navy hover:underline cursor-pointer"
                 >
                   {w.isPinned ? 'Unpin' : 'Pin'}
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-muted leading-snug">{w.reason}</p>
+            <p className="text-[10.5px] text-muted leading-snug">{w.reason}</p>
           </div>
         ))}
       </div>

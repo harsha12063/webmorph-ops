@@ -9,22 +9,19 @@ import {
   RotateCcw,
   SlidersHorizontal,
   AlertTriangle,
-  Activity,
-  Layers,
   CheckCircle2,
   Columns2,
-  Sparkles,
   Zap,
   ScanSearch,
   ShieldCheck,
   ShieldAlert,
-  Flame,
   Share2,
   Check,
   Play,
   Square,
   Mic,
   MicOff,
+  ChevronDown,
 } from 'lucide-react';
 import { failedTransactions } from './data/mockData';
 import {
@@ -80,13 +77,6 @@ const COL_SPAN_CLASSES = {
 
 const SPAN_OPTIONS = [4, 6, 8, 12];
 
-const QUICK_PROMPTS = [
-  'Why are HDFC UPI payments failing?',
-  'Approve pending NEFT payouts',
-  'Check Deccan Electronics complaints',
-  'Simplify screen for calm reading',
-];
-
 const INITIAL_LIVE_STATE = {
   reroutedToAxis: false,
   retriedIds: [],
@@ -97,29 +87,29 @@ const INITIAL_LIVE_STATE = {
 
 const TOUR_STEPS = [
   {
-    title: '1/5 · Adaptive Executive Baseline',
+    title: '1/5 · Executive Baseline',
     detail:
-      'WebMorph ranks all 8 FinTech modules into a balanced 12-column grid while streaming live HDFC UPI telemetry.',
+      '8 FinTech modules ranked into a balanced 12-column grid with live HDFC UPI telemetry.',
   },
   {
-    title: '2/5 · Engine X-Ray & Live Scoring Math',
+    title: '2/5 · Engine X-Ray',
     detail:
-      'Engine X-Ray exposes every widget’s real-time equation (Base + Intent + Urgency + Decay) and solver row placement.',
+      'Live score equation (Base + Intent + Urgency + Decay) and solver row placement shown inline.',
   },
   {
-    title: '3/5 · Z-Score Anomaly & 3s Pre-Morph Consent',
+    title: '3/5 · Z-Score Pre-Morph',
     detail:
-      'HDFC Nodal UPI crossed +2.5σ. Instead of abruptly hijacking the screen, WebMorph offers a 3s Pre-Morph countdown.',
+      'Latency breached +2.5σ — a 3s consent countdown lets operators confirm or hold before morphing.',
   },
   {
-    title: '4/5 · Autonomous Incident Triage & Time-Travel Diff',
+    title: '4/5 · Incident Triage & History',
     detail:
-      'The workspace morphed cleanly into Incident Triage and recorded the structural diff in Inspector Time-Travel History.',
+      'Workspace reconfigured for triage and saved an immutable snapshot with rollback in the Inspector.',
   },
   {
-    title: '5/5 · Legacy Static UI Comparison',
+    title: '5/5 · Static Comparison',
     detail:
-      'Compare against a fixed 8-widget static dashboard with zero pruning or hierarchy—click Switch to WebMorph anytime.',
+      'Fixed 8-module legacy grid with zero pruning or hierarchy—switch back to Adaptive UI anytime.',
   },
 ];
 
@@ -223,6 +213,7 @@ export default function App() {
   const [isStaticCompare, setIsStaticCompare] = useState(false);
   const [showInspector, setShowInspector] = useState(true);
   const [showXray, setShowXray] = useState(urlHydration?.showXray ?? false);
+  const [controlsOpen, setControlsOpen] = useState(false);
 
   const [pinnedIds, setPinnedIds] = useState(
     urlHydration ? urlHydration.pinnedIds : savedSignals.pinnedIds
@@ -239,7 +230,7 @@ export default function App() {
   );
   const [liveState, setLiveState] = useState(INITIAL_LIVE_STATE);
   const [lastFeedback, setLastFeedback] = useState(
-    urlHydration ? 'Restored War-Room configuration from shared URL.' : ''
+    urlHydration ? 'Restored workspace state from shared URL.' : ''
   );
 
   // Decay clock + Anti-Thrash Focus Lock
@@ -269,6 +260,19 @@ export default function App() {
   const demoTimerRef = useRef(null);
   const tourTimerRef = useRef(null);
   const recognitionRef = useRef(null);
+  const controlsMenuRef = useRef(null);
+
+  // Close Controls dropdown on outside click
+  useEffect(() => {
+    if (!controlsOpen) return undefined;
+    function handleOutside(e) {
+      if (controlsMenuRef.current && !controlsMenuRef.current.contains(e.target)) {
+        setControlsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [controlsOpen]);
 
   // Live 2s FinTech telemetry ticker
   useEffect(() => {
@@ -284,7 +288,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, [streamRunning, spikeInjected, liveSpike, liveState.reroutedToAxis]);
 
-  // Trigger 3-second Pre-Morph countdown when Z-score breaches +2.5σ
+  // Trigger 3s Pre-Morph countdown on +2.5σ anomaly
   useEffect(() => {
     if (
       telemetry.isAnomaly &&
@@ -307,7 +311,7 @@ export default function App() {
     preMorphSeconds,
   ]);
 
-  // Countdown tick for 3s Pre-Morph consent banner
+  // Countdown tick for Pre-Morph consent
   useEffect(() => {
     if (preMorphSeconds === null) return undefined;
     if (preMorphSeconds <= 0) {
@@ -316,7 +320,7 @@ export default function App() {
       setQuery('');
       setLiveSpike(true);
       setLastFeedback(
-        `Z-Score +${telemetry.zScore}σ confirmed — auto-morphed workspace to Incident Triage.`
+        `+${telemetry.zScore}σ confirmed — switched to Incident Triage.`
       );
       return undefined;
     }
@@ -326,7 +330,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [preMorphSeconds, telemetry.zScore]);
 
-  // Tick decay clock every 3s while active behavioral signals exist
+  // Exponential decay clock
   useEffect(() => {
     if (behaviorEvents.length === 0) return undefined;
     const timer = setInterval(() => {
@@ -367,7 +371,6 @@ export default function App() {
     }
   }, [pinnedIds, dismissedIds, behaviorEvents, lockedSpans, engineWeights]);
 
-  // Continuous Morph Engine calculation
   const liveRecipe = useMemo(
     () =>
       computeMorphRecipe({
@@ -397,7 +400,6 @@ export default function App() {
     ]
   );
 
-  // Committed recipe rendered on screen (frozen during Anti-Thrash Focus Lock)
   const [committedRecipe, setCommittedRecipe] = useState(liveRecipe);
   const lastRecordedSigRef = useRef(getLayoutSignature(liveRecipe));
 
@@ -410,7 +412,6 @@ export default function App() {
     Boolean(activeLockWidgetId) &&
     getLayoutSignature(liveRecipe) !== getLayoutSignature(committedRecipe);
 
-  // Commit recipe & capture immutable Time-Travel snapshot on layout transitions
   useEffect(() => {
     const nextSig = getLayoutSignature(liveRecipe);
     const prevSig = getLayoutSignature(committedRecipe);
@@ -511,14 +512,13 @@ export default function App() {
       isPinned: false,
       isDismissed: false,
       lockedSpan: null,
-      reason: 'Static legacy grid — no intent filtering or layout morphing',
+      reason: 'Static grid — fixed order with no pruning',
     }));
   }, [isStaticCompare, recipe.widgets]);
 
   const isAlertMood = !isStaticCompare && recipe.themeMood === 'alert';
   const isFocusMood = !isStaticCompare && recipe.themeMood === 'accessible';
 
-  // Guided Tour choreography
   function applyTourStep(stepIdx) {
     bypassLockRef.current = true;
     setTourStep(stepIdx);
@@ -572,7 +572,6 @@ export default function App() {
       if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
       setTourStep(null);
       setIsStaticCompare(false);
-      setLastFeedback('Guided architecture tour stopped.');
       return;
     }
     applyTourStep(0);
@@ -583,9 +582,7 @@ export default function App() {
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      setLastFeedback(
-        'Voice API unavailable in this browser — type or click any quick-intent chip.'
-      );
+      setLastFeedback('Voice input requires Chrome or Edge.');
       return;
     }
 
@@ -602,25 +599,20 @@ export default function App() {
 
     recognition.onstart = () => {
       setIsListening(true);
-      setLastFeedback('Listening for voice intent (e.g., "Why are HDFC UPI payments failing?")...');
+      setLastFeedback('Listening for intent...');
     };
-
     recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript || '';
       if (transcript) {
         handleQueryChange(transcript);
-        setLastFeedback(`Voice intent captured: "${transcript}"`);
+        setLastFeedback(`Captured: "${transcript}"`);
       }
     };
-
     recognition.onerror = () => {
       setIsListening(false);
-      setLastFeedback('Microphone access skipped — type an intent directly.');
+      setLastFeedback('Microphone unavailable — type intent directly.');
     };
-
-    recognition.onend = () => {
-      setIsListening(false);
-    };
+    recognition.onend = () => setIsListening(false);
 
     recognitionRef.current = recognition;
     recognition.start();
@@ -645,7 +637,7 @@ export default function App() {
     setDismissedIds(s.dismissedIds);
     setLockedSpans(s.lockedSpans);
     setLastFeedback(
-      `Time-Travel Rollback restored "${snapshot.label}" from ${formatClockTime(snapshot.timestamp)}.`
+      `Restored "${snapshot.label}" (${formatClockTime(snapshot.timestamp)}).`
     );
   }
 
@@ -670,9 +662,8 @@ export default function App() {
       // Ignore clipboard permission errors
     }
     setCopiedUrl(true);
-    setLastFeedback(
-      'War-Room URL encoded & copied — reload or share to reproduce this exact layout.'
-    );
+    setControlsOpen(false);
+    setLastFeedback('Shareable state URL copied to clipboard.');
     setTimeout(() => setCopiedUrl(false), 2500);
   }
 
@@ -681,7 +672,7 @@ export default function App() {
     setDemoLockWidgetId(null);
     bypassLockRef.current = true;
     setCommittedRecipe(liveRecipe);
-    setLastFeedback('Focus Lock released — queued morph applied cleanly.');
+    setLastFeedback('Queued morph applied.');
   }
 
   function handleDemoFocusLock() {
@@ -708,15 +699,13 @@ export default function App() {
     setSpikeInjected(true);
     setLiveSpike(true);
     setLastFeedback(
-      `Anti-Thrash Demo: Locked "${getWidgetTitle(targetId)}" for 4s while spike arrived — layout queued safely.`
+      `Locked "${getWidgetTitle(targetId)}" for 4s — incoming shift queued.`
     );
 
     if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
     demoTimerRef.current = setTimeout(() => {
       setDemoLockWidgetId(null);
-      setLastFeedback(
-        'Anti-Thrash Demo: Lock released — queued Incident morph applied without interrupting active clicks.'
-      );
+      setLastFeedback('Focus Lock released — queued morph applied.');
     }, 4000);
   }
 
@@ -769,9 +758,7 @@ export default function App() {
         stepTelemetry(prev, { spikeActive: true, reroutedToAxis: false })
       );
       setPreMorphSeconds(3);
-      setLastFeedback(
-        'HDFC UPI latency spike injected (>2.5σ) — 3s Pre-Morph consent countdown active.'
-      );
+      setLastFeedback('HDFC UPI spike injected (>2.5σ) — 3s countdown active.');
     } else {
       setSpikeInjected(false);
       setLiveSpike(false);
@@ -780,9 +767,7 @@ export default function App() {
       setTelemetry((prev) =>
         stepTelemetry(prev, { spikeActive: false, reroutedToAxis: false })
       );
-      setLastFeedback(
-        'Live spike resolved — telemetry normalized and workspace restored to Executive Overview.'
-      );
+      setLastFeedback('Spike cleared — restored Executive Overview.');
     }
   }
 
@@ -799,9 +784,7 @@ export default function App() {
         });
         return prev.filter((id) => id !== widgetId);
       }
-      setLastFeedback(
-        `Constraint Solver locked "${getWidgetTitle(widgetId)}" — surrounding rows rebalanced to 12 cols.`
-      );
+      setLastFeedback(`Pinned "${getWidgetTitle(widgetId)}" — grid rebalanced.`);
       return [...prev, widgetId];
     });
   }
@@ -815,9 +798,7 @@ export default function App() {
       ...prev,
       [widgetId]: nextSpan,
     }));
-    setLastFeedback(
-      `Locked ${getWidgetTitle(widgetId)} to ${nextSpan}/12 cols — free modules repacked around constraint.`
-    );
+    setLastFeedback(`Locked ${getWidgetTitle(widgetId)} to ${nextSpan}/12 cols.`);
   }
 
   function handleDismiss(widgetId) {
@@ -863,9 +844,7 @@ export default function App() {
         ...prev,
         retriedIds: failedTransactions.map((t) => t.id),
       }));
-      setLastFeedback(
-        'Re-queued all failed UPI/Card txns · +12 decaying heat propagated to correlated logs & rail health.'
-      );
+      setLastFeedback('Re-queued all failed transactions.');
     } else if (actionType === 'retry_one') {
       setLiveState((prev) => ({
         ...prev,
@@ -873,16 +852,14 @@ export default function App() {
           ? prev.retriedIds
           : [...prev.retriedIds, payload],
       }));
-      setLastFeedback(
-        `Retried ${payload} · +8 behavioral heat logged (Focus Lock protecting active table).`
-      );
+      setLastFeedback(`Retried ${payload}.`);
     } else if (actionType === 'toggle_reroute') {
       setLiveState((prev) => {
         const next = !prev.reroutedToAxis;
         setLastFeedback(
           next
-            ? 'Failover active: UPI traffic rerouted from HDFC Nodal Switch to Axis Backup.'
-            : 'Restored primary routing back to HDFC Nodal Switch.'
+            ? 'Rerouted UPI traffic to Axis Backup.'
+            : 'Restored primary routing to HDFC Nodal Switch.'
         );
         return { ...prev, reroutedToAxis: next };
       });
@@ -893,7 +870,7 @@ export default function App() {
           ? prev.notifiedMerchants
           : [...prev.notifiedMerchants, payload],
       }));
-      setLastFeedback(`Sent outage advisory to ${payload}.`);
+      setLastFeedback(`Advisory sent to ${payload}.`);
     } else if (actionType === 'approve_batch') {
       setLiveState((prev) => ({
         ...prev,
@@ -901,7 +878,7 @@ export default function App() {
           ? prev.approvedBatches
           : [...prev.approvedBatches, payload],
       }));
-      setLastFeedback(`Approved and queued payout batch ${payload}.`);
+      setLastFeedback(`Approved payout batch ${payload}.`);
     } else if (actionType === 'escalate_ticket') {
       setLiveState((prev) => ({
         ...prev,
@@ -909,7 +886,7 @@ export default function App() {
           ? prev.escalatedTickets
           : [...prev.escalatedTickets, payload],
       }));
-      setLastFeedback(`Sent live recovery ETA on ticket ${payload}.`);
+      setLastFeedback(`Sent recovery ETA on ${payload}.`);
     }
   }
 
@@ -918,6 +895,7 @@ export default function App() {
     if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
     bypassLockRef.current = true;
     skipHistoryRef.current = true;
+    setControlsOpen(false);
     setTourStep(null);
     setDemoLockWidgetId(null);
     setHoveredWidgetId(null);
@@ -946,15 +924,21 @@ export default function App() {
     } catch {
       // Ignore
     }
-    setLastFeedback('Workspace, Z-score stream, history & weights reset.');
+    setLastFeedback('Workspace reset to default.');
   }
 
   const totalLearnedSignals =
     pinnedIds.length + dismissedIds.length + behaviorEvents.length;
 
+  const activeOverridesCount =
+    (showXray ? 1 : 0) +
+    (urgencyMode === 'critical' ? 1 : 0) +
+    (isFocusMood ? 1 : 0) +
+    (!antiThrashEnabled ? 1 : 0);
+
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col">
-      {/* Adaptive Royal Navy Masthead */}
+      {/* Minimal Royal Navy Masthead */}
       <header
         className={`border-b transition-colors duration-300 ${
           isAlertMood
@@ -962,58 +946,49 @@ export default function App() {
             : 'border-navy bg-navy text-white'
         }`}
       >
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <div
-              className={`h-9 w-9 border flex items-center justify-center font-mono-num text-xs font-bold ${
+              className={`h-8 w-8 border flex items-center justify-center font-mono-num text-xs font-bold ${
                 isAlertMood
                   ? 'border-alert bg-alert text-white'
-                  : 'border-white/30 bg-navy-deep text-white'
+                  : 'border-white/25 bg-navy-deep text-white'
               }`}
             >
               WM
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight">
-                  WEBMORPH OPS
-                </h1>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-base font-semibold tracking-tight">
+                WebMorph Ops
+              </h1>
+              {(isStaticCompare || isAlertMood || isFocusMood) && (
                 <span
-                  className={`font-mono-num px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                  className={`font-mono-num px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
                     isStaticCompare
                       ? 'bg-warn text-white'
                       : isAlertMood
                         ? 'bg-alert text-white'
-                        : isFocusMood
-                          ? 'bg-white text-navy'
-                          : 'border border-white/30 bg-navy-deep text-white/90'
+                        : 'bg-white text-navy'
                   }`}
                 >
                   {isStaticCompare
-                    ? 'STATIC LEGACY COMPARISON'
-                    : liveSpike && isAlertMood
-                      ? 'AUTONOMOUS SPIKE MORPH'
-                      : isAlertMood
-                        ? 'CRITICAL ALERT MOOD'
-                        : isFocusMood
-                          ? 'FOCUS / ACCESSIBLE'
-                          : 'ADAPTIVE MORPH ACTIVE'}
+                    ? 'Static View'
+                    : isAlertMood
+                      ? 'Incident Mode'
+                      : 'Focus Mode'}
                 </span>
-              </div>
-              <p className="font-mono-num text-[11px] uppercase tracking-wider text-white/70">
-                SNH-WD-02 // Adaptive Indian FinTech Command
-              </p>
+              )}
             </div>
           </div>
 
-          {/* Top Controls */}
+          {/* 4 Primary Controls + Compact Controls Menu */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleToggleTour}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 tourStep !== null
                   ? 'border-ok bg-ok text-white'
-                  : 'border-white bg-white text-navy hover:bg-paper'
+                  : 'border-white/30 bg-navy-deep text-white hover:border-white'
               }`}
             >
               {tourStep !== null ? (
@@ -1031,129 +1006,143 @@ export default function App() {
 
             <button
               onClick={handleToggleLiveSpike}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 spikeInjected || liveSpike
                   ? 'border-alert bg-alert text-white'
                   : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
               }`}
             >
               <Zap className="h-3.5 w-3.5" />
-              {spikeInjected || liveSpike
-                ? 'Resolve Live Spike'
-                : 'Simulate Z-Spike'}
+              {spikeInjected || liveSpike ? 'Resolve Spike' : 'Simulate Spike'}
             </button>
 
             <button
               onClick={() => setIsStaticCompare((s) => !s)}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 isStaticCompare
                   ? 'border-warn bg-warn text-white'
                   : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
               }`}
             >
-              {isStaticCompare ? (
-                <>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Switch to WebMorph
-                </>
-              ) : (
-                <>
-                  <Columns2 className="h-3.5 w-3.5" />
-                  Compare: Static UI
-                </>
+              <Columns2 className="h-3.5 w-3.5" />
+              {isStaticCompare ? 'Adaptive UI' : 'Static UI'}
+            </button>
+
+            {/* Secondary Controls Dropdown */}
+            <div className="relative" ref={controlsMenuRef}>
+              <button
+                onClick={() => setControlsOpen((o) => !o)}
+                className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  controlsOpen || activeOverridesCount > 0 || hasQueuedMorph
+                    ? 'border-white bg-white text-navy'
+                    : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
+                }`}
+              >
+                <span>Controls</span>
+                {activeOverridesCount > 0 && (
+                  <span className="font-mono-num text-[10px] font-bold">
+                    ({activeOverridesCount})
+                  </span>
+                )}
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+
+              {controlsOpen && (
+                <div className="absolute right-0 mt-1.5 w-56 border border-navy bg-surface text-ink shadow-lg z-40 divide-y divide-hairline">
+                  <div className="p-1.5 space-y-0.5">
+                    <button
+                      onClick={() => setShowXray((x) => !x)}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-paper cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <ScanSearch className="h-3.5 w-3.5 text-navy" />
+                        Engine X-Ray
+                      </span>
+                      <span className="font-mono-num text-[10px] font-semibold text-navy">
+                        {showXray ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => setAntiThrashEnabled((a) => !a)}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-paper cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {hasQueuedMorph ? (
+                          <ShieldAlert className="h-3.5 w-3.5 text-warn" />
+                        ) : (
+                          <ShieldCheck className="h-3.5 w-3.5 text-navy" />
+                        )}
+                        Focus Lock
+                      </span>
+                      <span className="font-mono-num text-[10px] font-semibold text-navy">
+                        {antiThrashEnabled ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        bypassLockRef.current = true;
+                        setIsStaticCompare(false);
+                        setUrgencyMode((u) =>
+                          u === 'critical' ? 'auto' : 'critical'
+                        );
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-paper cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <AlertTriangle className="h-3.5 w-3.5 text-navy" />
+                        Urgency
+                      </span>
+                      <span className="font-mono-num text-[10px] font-semibold text-navy">
+                        {urgencyMode === 'critical' ? 'CRITICAL' : 'AUTO'}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={handleToggleFocus}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-paper cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Eye className="h-3.5 w-3.5 text-navy" />
+                        Focus Mode
+                      </span>
+                      <span className="font-mono-num text-[10px] font-semibold text-navy">
+                        {isFocusMood ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="p-1.5 space-y-0.5">
+                    <button
+                      onClick={handleCopyShareUrl}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-paper cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {copiedUrl ? (
+                          <Check className="h-3.5 w-3.5 text-ok" />
+                        ) : (
+                          <Share2 className="h-3.5 w-3.5 text-navy" />
+                        )}
+                        {copiedUrl ? 'URL Copied' : 'Copy Shareable URL'}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={handleResetSession}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-alert hover:bg-alert/5 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset Workspace
+                    </button>
+                  </div>
+                </div>
               )}
-            </button>
-
-            <button
-              onClick={() => setShowXray((x) => !x)}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                showXray
-                  ? 'border-white bg-white text-navy'
-                  : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
-              }`}
-            >
-              <ScanSearch className="h-3.5 w-3.5" />
-              Engine X-Ray
-            </button>
-
-            <button
-              onClick={() => setAntiThrashEnabled((a) => !a)}
-              title="Prevents layout shifts while hovering or clicking inside a widget"
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                hasQueuedMorph
-                  ? 'border-warn bg-warn text-white'
-                  : antiThrashEnabled
-                    ? 'border-white/50 bg-navy-deep text-white hover:border-white'
-                    : 'border-white/20 bg-navy-deep/50 text-white/50 hover:border-white/50'
-              }`}
-            >
-              {hasQueuedMorph ? (
-                <ShieldAlert className="h-3.5 w-3.5" />
-              ) : (
-                <ShieldCheck className="h-3.5 w-3.5" />
-              )}
-              {hasQueuedMorph
-                ? 'Focus Lock: Queued'
-                : antiThrashEnabled
-                  ? 'Focus Lock: On'
-                  : 'Focus Lock: Off'}
-            </button>
-
-            <button
-              onClick={() => {
-                bypassLockRef.current = true;
-                setIsStaticCompare(false);
-                setUrgencyMode((u) => (u === 'critical' ? 'auto' : 'critical'));
-              }}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                urgencyMode === 'critical' && !isStaticCompare
-                  ? 'border-alert bg-alert text-white'
-                  : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
-              }`}
-            >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {urgencyMode === 'critical'
-                ? 'Urgency: Critical'
-                : 'Urgency: Auto'}
-            </button>
-
-            <button
-              onClick={handleToggleFocus}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                isFocusMood
-                  ? 'border-white bg-white text-navy'
-                  : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Focus
-            </button>
-
-            <button
-              onClick={handleCopyShareUrl}
-              title="Encode active preset, weights & pins into a shareable War-Room URL"
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                copiedUrl
-                  ? 'border-ok bg-ok text-white'
-                  : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
-              }`}
-            >
-              {copiedUrl ? (
-                <>
-                  <Check className="h-3.5 w-3.5" />
-                  URL Copied
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3.5 w-3.5" />
-                  Share State
-                </>
-              )}
-            </button>
+            </div>
 
             <button
               onClick={() => setShowInspector((s) => !s)}
-              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 showInspector
                   ? 'border-white bg-white text-navy'
                   : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
@@ -1162,54 +1151,45 @@ export default function App() {
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Inspector
             </button>
-
-            <button
-              onClick={handleResetSession}
-              title="Reset workspace & clear saved browser memory"
-              className="inline-flex items-center gap-1.5 border border-white/30 bg-navy-deep px-2.5 py-1.5 text-xs text-white/80 hover:border-white hover:text-white cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset
-            </button>
           </div>
         </div>
 
-        {/* Critical Incident Banner */}
+        {/* Critical Incident Strip */}
         {isAlertMood && (
           <div className="border-t border-alert/60 bg-alert/95 px-4 sm:px-6 py-1.5 text-xs text-white">
             <div className="mx-auto max-w-[1440px] flex flex-wrap items-center justify-between gap-2 font-mono-num">
               <span>
                 {liveSpike
-                  ? `AUTONOMOUS Z-SCORE MORPH: HDFC Nodal UPI Switch surged to ${telemetry.latencyMs} ms (+${telemetry.zScore}σ) — UI auto-morphed.`
-                  : 'ACTIVE INCIDENT: HDFC Nodal UPI Switch 504 timeout spike — UI reconfigured for rapid triage.'}
+                  ? `HDFC Nodal UPI latency surged to ${telemetry.latencyMs} ms (+${telemetry.zScore}σ) — workspace reconfigured for triage.`
+                  : 'HDFC Nodal UPI 504 timeout spike — workspace reconfigured for triage.'}
               </span>
               <span>
                 {liveState.reroutedToAxis
-                  ? 'STATUS: REROUTED TO AXIS BACKUP'
-                  : 'ACTION: FAILOVER READY'}
+                  ? 'ROUTING: AXIS BACKUP'
+                  : 'FAILOVER READY'}
               </span>
             </div>
           </div>
         )}
       </header>
 
-      {/* Intent Command Bar + Preset Switcher */}
+      {/* Compact Command & Preset Bar */}
       <section className="border-b border-hairline bg-surface">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-4 space-y-3">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3 space-y-2.5">
           <div className="flex flex-col md:flex-row md:items-center gap-3">
             <div className="relative flex-1 flex items-center">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
-                placeholder="Tell WebMorph your intent by typing or voice (e.g., 'why are HDFC UPI payments failing?')..."
-                className="w-full border border-navy bg-paper pl-10 pr-20 py-2.5 text-sm text-ink placeholder:text-muted focus:bg-surface focus:outline-none"
+                placeholder="Ask or filter workspace intent (e.g., HDFC UPI failures, NEFT payouts, Deccan complaints)..."
+                className="w-full border border-hairline bg-paper pl-9 pr-16 py-2 text-sm text-ink placeholder:text-muted focus:border-navy focus:bg-surface focus:outline-none"
               />
               {query && (
                 <button
                   onClick={() => handleQueryChange('')}
-                  className="absolute right-11 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
+                  className="absolute right-10 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
                   aria-label="Clear intent query"
                 >
                   <X className="h-4 w-4" />
@@ -1218,14 +1198,12 @@ export default function App() {
               <button
                 onClick={handleVoiceIntent}
                 title={
-                  isListening
-                    ? 'Stop voice listening'
-                    : 'Speak an operational intent (Web Speech API)'
+                  isListening ? 'Stop listening' : 'Voice intent (Web Speech)'
                 }
-                className={`absolute right-2 top-1/2 -translate-y-1/2 border p-1.5 cursor-pointer transition-colors ${
+                className={`absolute right-1.5 top-1/2 -translate-y-1/2 border p-1.5 cursor-pointer transition-colors ${
                   isListening
                     ? 'border-alert bg-alert text-white animate-pulse'
-                    : 'border-hairline bg-surface text-navy hover:border-navy'
+                    : 'border-hairline bg-surface text-muted hover:border-navy hover:text-navy'
                 }`}
                 aria-label="Voice intent input"
               >
@@ -1237,77 +1215,56 @@ export default function App() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 font-mono-num text-xs text-muted shrink-0">
-              <Layers className="h-4 w-4 text-navy" />
+            <div className="flex items-center gap-3 font-mono-num text-[11px] text-muted shrink-0">
               {isStaticCompare ? (
                 <span>
-                  <strong className="text-warn">8</strong> static widgets ·{' '}
-                  <strong>0</strong> pruned
+                  <strong className="text-warn">8</strong> static · 0 hidden
                 </span>
               ) : (
                 <span>
-                  <strong className="text-navy">{recipe.visibleCount}</strong>{' '}
-                  active · <strong>{recipe.hiddenCount}</strong> pruned
+                  <strong className="text-ink">{recipe.visibleCount}</strong>{' '}
+                  visible · {recipe.hiddenCount} hidden
                   {recipe.solverMeta.constraintsActive > 0 && (
-                    <>
-                      {' '}
-                      ·{' '}
-                      <strong className="text-navy">
-                        {recipe.solverMeta.constraintsActive}
-                      </strong>{' '}
-                      pinned
-                    </>
+                    <> · {recipe.solverMeta.constraintsActive} pinned</>
                   )}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Preset Intent Tabs */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono-num text-[11px] uppercase tracking-wider text-muted mr-1">
-              Intents:
-            </span>
-            {PRESET_INTENTS.map((preset) => {
-              const isActive =
-                !isStaticCompare && recipe.intentId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  onClick={() => handlePresetSelect(preset.id)}
-                  className={`border px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
-                    isActive
-                      ? 'border-navy bg-navy text-white'
-                      : 'border-hairline bg-paper text-ink hover:border-navy'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PRESET_INTENTS.map((preset) => {
+                const isActive =
+                  !isStaticCompare && recipe.intentId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() => handlePresetSelect(preset.id)}
+                    className={`border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                      isActive
+                        ? 'border-navy bg-navy text-white'
+                        : 'border-hairline bg-paper text-ink hover:border-navy'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Quick-Try Natural Language Chips */}
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <span className="font-mono-num text-[10px] uppercase tracking-wider text-muted">
-              Try typing:
-            </span>
-            {QUICK_PROMPTS.map((sample) => (
-              <button
-                key={sample}
-                onClick={() => handleQueryChange(sample)}
-                className="border border-dashed border-hairline bg-surface px-2.5 py-0.5 text-[11px] text-muted hover:border-navy hover:text-navy cursor-pointer"
-              >
-                "{sample}"
-              </button>
-            ))}
+            {lastFeedback && !isStaticCompare && (
+              <div className="flex items-center gap-1.5 font-mono-num text-[11px] text-ok">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>{lastFeedback}</span>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Main Workspace + Live Morph Inspector */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 py-5">
-        {/* Live Z-Score Telemetry Stream + 3s Pre-Morph Consent + Guided Tour */}
+      {/* Main Workspace + Inspector */}
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 py-4">
         <TelemetryBar
           telemetry={telemetry}
           streamRunning={streamRunning}
@@ -1320,16 +1277,12 @@ export default function App() {
             setActivePreset('overview');
             setQuery('');
             setLiveSpike(true);
-            setLastFeedback(
-              `Operator confirmed Z-Score morph (+${telemetry.zScore}σ) immediately.`
-            );
+            setLastFeedback(`+${telemetry.zScore}σ morph confirmed.`);
           }}
           onHoldLayout={() => {
             setPreMorphSeconds(null);
             setAnomalyHeld(true);
-            setLastFeedback(
-              'Operator held current layout — autonomous Z-score morph suppressed.'
-            );
+            setLastFeedback('Layout held — auto-morph suppressed.');
           }}
           tourStep={tourStep}
           tourSteps={TOUR_STEPS}
@@ -1341,81 +1294,39 @@ export default function App() {
           onStopTour={handleToggleTour}
         />
 
-        {/* Anti-Thrash Queued Morph Banner */}
         {hasQueuedMorph && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-warn bg-warn/10 px-4 py-2.5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-warn bg-warn/10 px-4 py-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <ShieldAlert className="h-4 w-4 shrink-0 text-warn" />
-              <span className="font-mono-num font-semibold uppercase tracking-wider text-warn">
-                Anti-Thrash Focus Lock:
+              <span className="font-mono-num font-semibold text-warn">
+                Focus Lock:
               </span>
               <span className="text-ink">
-                Protecting active pointer on{' '}
-                <strong>{getWidgetTitle(activeLockWidgetId)}</strong>. Queued:{' '}
-                <span className="font-mono-num text-[11px]">
-                  {queuedDiffs.length > 0
-                    ? queuedDiffs.join(' · ')
-                    : 'Layout transition pending cursor exit'}
-                </span>
+                Holding shift while pointer is on{' '}
+                <strong>{getWidgetTitle(activeLockWidgetId)}</strong>.
+                {queuedDiffs.length > 0 && (
+                  <span className="font-mono-num text-[11px] text-muted">
+                    {' '}
+                    ({queuedDiffs.join(' · ')})
+                  </span>
+                )}
               </span>
             </div>
             <button
               onClick={flushQueuedMorphNow}
-              className="border border-navy bg-navy px-3 py-1 text-[11px] font-medium text-white hover:bg-navy-deep cursor-pointer"
+              className="border border-navy bg-navy px-2.5 py-1 text-[11px] font-medium text-white hover:bg-navy-deep cursor-pointer"
             >
-              Apply Queued Morph Now
+              Apply Now
             </button>
           </div>
         )}
 
-        {/* Intent Context & Feedback Bar */}
-        <div
-          className={`mb-4 flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 ${
-            isStaticCompare
-              ? 'border-warn bg-warn/10'
-              : 'border-hairline bg-surface'
-          }`}
-        >
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Activity
-              className={`h-4 w-4 shrink-0 ${
-                isStaticCompare ? 'text-warn' : 'text-navy'
-              }`}
-            />
-            {isStaticCompare ? (
-              <>
-                <span className="font-semibold text-warn uppercase tracking-wider">
-                  Legacy Static Comparison:
-                </span>
-                <span className="text-ink">
-                  All 8 widgets rendered in fixed order with zero intent pruning
-                  or hierarchy — click "Switch to WebMorph" to see adaptive
-                  reconfiguration.
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="font-semibold text-navy uppercase tracking-wider">
-                  {recipe.intentLabel}:
-                </span>
-                <span className="text-muted">{recipe.intentDescription}</span>
-              </>
-            )}
-          </div>
-          {lastFeedback && !isStaticCompare && (
-            <div className="flex items-center gap-1.5 font-mono-num text-[11px] text-ok">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              <span>{lastFeedback}</span>
-            </div>
-          )}
-        </div>
-
         <div
           className={`grid grid-cols-1 gap-5 items-start ${
-            showInspector ? 'xl:grid-cols-[1fr_340px]' : ''
+            showInspector ? 'xl:grid-cols-[1fr_320px]' : ''
           }`}
         >
-          {/* Morphing Widget Grid */}
+          {/* Adaptive Grid */}
           <LayoutGroup>
             <div
               className={
@@ -1458,20 +1369,18 @@ export default function App() {
                           prev === widget.id ? null : prev
                         );
                       }}
-                      initial={{ opacity: 0, y: 12 }}
+                      initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.97 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       className={`${spanClass} border bg-surface flex flex-col ${
                         isCardProtected
-                          ? 'border-warn ring-2 ring-warn/30'
+                          ? 'border-warn ring-1 ring-warn/30'
                           : isUrgentCard
                             ? 'border-alert'
                             : widget.isPinned
-                              ? 'border-navy ring-1 ring-navy/20'
-                              : widget.state === 'expanded'
-                                ? 'border-navy'
-                                : 'border-hairline'
+                              ? 'border-navy'
+                              : 'border-hairline'
                       }`}
                     >
                       {/* Widget Header */}
@@ -1481,16 +1390,10 @@ export default function App() {
                             ? 'border-warn/40 bg-warn/10'
                             : isUrgentCard
                               ? 'border-alert/30 bg-alert/5'
-                              : widget.state === 'expanded'
-                                ? 'border-navy/20 bg-surface-subtle'
-                                : 'border-hairline bg-paper/60'
+                              : 'border-hairline bg-paper/50'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono-num text-[10px] uppercase tracking-wider text-muted">
-                            {widget.category}
-                          </span>
-                          <span className="text-hairline">/</span>
                           <h2
                             className={`font-semibold text-navy truncate ${
                               isFocusMood ? 'text-base' : 'text-sm'
@@ -1498,9 +1401,12 @@ export default function App() {
                           >
                             {widget.title}
                           </h2>
+                          <span className="font-mono-num text-[10px] text-muted hidden sm:inline">
+                            {widget.category}
+                          </span>
                           {isCardProtected && (
                             <span className="font-mono-num bg-warn px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white">
-                              Focus Locked
+                              Locked
                             </span>
                           )}
                         </div>
@@ -1508,15 +1414,14 @@ export default function App() {
                         <div className="flex items-center gap-1.5">
                           {widget.behaviorHeat > 0 && !isStaticCompare && (
                             <span
-                              title="Live exponentially decaying behavioral heat (45s half-life)"
-                              className="inline-flex items-center gap-0.5 font-mono-num border border-ok/40 bg-ok/10 px-1.5 py-0.5 text-[10px] font-medium text-ok"
+                              title="Exponentially decaying behavioral boost (45s half-life)"
+                              className="font-mono-num border border-ok/35 bg-ok/10 px-1.5 py-0.5 text-[10px] font-medium text-ok"
                             >
-                              <Flame className="h-2.5 w-2.5" />+
-                              {widget.behaviorHeat}
+                              +{widget.behaviorHeat}
                             </span>
                           )}
 
-                          <span className="font-mono-num border border-hairline bg-surface px-1.5 py-0.5 text-[10px] uppercase text-muted">
+                          <span className="font-mono-num text-[10px] text-muted px-1">
                             {isStaticCompare
                               ? 'static'
                               : `${widget.state} · ${widget.score}`}
@@ -1532,7 +1437,7 @@ export default function App() {
                                       onClick={() =>
                                         handleSpanLockChange(widget.id, sp)
                                       }
-                                      title={`Lock span to ${sp}/12 columns`}
+                                      title={`Lock to ${sp}/12 columns`}
                                       className={`px-1.5 py-0.5 font-mono-num text-[10px] cursor-pointer ${
                                         widget.colSpan === sp
                                           ? 'bg-navy text-white font-semibold'
@@ -1549,8 +1454,8 @@ export default function App() {
                                 onClick={() => handleTogglePin(widget.id)}
                                 title={
                                   widget.isPinned
-                                    ? 'Release constraint pin'
-                                    : 'Hard-pin widget to top row'
+                                    ? 'Unpin widget'
+                                    : 'Pin widget'
                                 }
                                 className={`border p-1 cursor-pointer transition-colors ${
                                   widget.isPinned
@@ -1563,7 +1468,7 @@ export default function App() {
 
                               <button
                                 onClick={() => handleDismiss(widget.id)}
-                                title="Dismiss widget"
+                                title="Hide widget"
                                 className="border border-hairline bg-surface p-1 text-muted hover:border-alert hover:text-alert cursor-pointer transition-colors"
                               >
                                 <EyeOff className="h-3 w-3" />
@@ -1573,21 +1478,21 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Engine X-Ray Telemetry Strip */}
+                      {/* Engine X-Ray Strip */}
                       {showXray && (
                         <div className="border-b border-navy/20 bg-navy-deep px-4 py-1.5 font-mono-num text-[10px] text-white flex flex-wrap items-center justify-between gap-2">
                           <span>
-                            FORMULA: Base {b.base} + Intent {b.intentBoost} +
-                            Urgency {b.urgencyBoost} + Decay {b.behaviorBoost}
+                            Base {b.base} + Intent {b.intentBoost} + Urgency{' '}
+                            {b.urgencyBoost} + Decay {b.behaviorBoost}
                             {b.pinDelta !== 0
                               ? ` + Pin ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
                               : ''}{' '}
                             = <strong>{widget.score}/100</strong>
                           </span>
-                          <span className="text-white/80">
-                            ROW {widget.rowIndex} · COL-{widget.colSpan}/12 ·{' '}
+                          <span className="text-white/75">
+                            R{widget.rowIndex} · {widget.colSpan}/12c ·{' '}
                             {widget.hysteresisHeld
-                              ? 'HYSTERESIS-HELD'
+                              ? 'HYSTERESIS'
                               : widget.constraintMode}
                           </span>
                         </div>
@@ -1610,13 +1515,6 @@ export default function App() {
                           onAction={handleWidgetAction}
                         />
                       </div>
-
-                      {/* Morph Reason Footer on Expanded Modules */}
-                      {widget.state === 'expanded' && !isStaticCompare && (
-                        <div className="mt-auto border-t border-hairline bg-paper/50 px-4 py-1.5 font-mono-num text-[10px] text-muted">
-                          MORPH SIGNAL: {widget.reason}
-                        </div>
-                      )}
                     </motion.section>
                   );
                 })}
@@ -1624,7 +1522,7 @@ export default function App() {
             </div>
           </LayoutGroup>
 
-          {/* Live Morph Inspector Drawer */}
+          {/* Inspector Drawer */}
           {showInspector && (
             <MorphInspector
               recipe={recipe}
