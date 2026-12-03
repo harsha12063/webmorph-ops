@@ -16,11 +16,15 @@ import {
   Sparkles,
   Zap,
   ScanSearch,
-  Lock,
   ShieldCheck,
   ShieldAlert,
   Flame,
-  Clock,
+  Share2,
+  Check,
+  Play,
+  Square,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { failedTransactions } from './data/mockData';
 import {
@@ -30,6 +34,14 @@ import {
   BEHAVIOR_HALF_LIFE_MS,
   computeMorphRecipe,
 } from './engine/morphEngine';
+import {
+  createInitialTelemetry,
+  stepTelemetry,
+  encodeWarRoomUrl,
+  decodeWarRoomUrl,
+} from './engine/telemetryStream';
+import { TelemetryBar } from './components/TelemetryBar';
+import { MorphInspector } from './components/MorphInspector';
 import {
   KpiSummaryWidget,
   FailedTxnsWidget,
@@ -83,6 +95,34 @@ const INITIAL_LIVE_STATE = {
   escalatedTickets: [],
 };
 
+const TOUR_STEPS = [
+  {
+    title: '1/5 · Adaptive Executive Baseline',
+    detail:
+      'WebMorph ranks all 8 FinTech modules into a balanced 12-column grid while streaming live HDFC UPI telemetry.',
+  },
+  {
+    title: '2/5 · Engine X-Ray & Live Scoring Math',
+    detail:
+      'Engine X-Ray exposes every widget’s real-time equation (Base + Intent + Urgency + Decay) and solver row placement.',
+  },
+  {
+    title: '3/5 · Z-Score Anomaly & 3s Pre-Morph Consent',
+    detail:
+      'HDFC Nodal UPI crossed +2.5σ. Instead of abruptly hijacking the screen, WebMorph offers a 3s Pre-Morph countdown.',
+  },
+  {
+    title: '4/5 · Autonomous Incident Triage & Time-Travel Diff',
+    detail:
+      'The workspace morphed cleanly into Incident Triage and recorded the structural diff in Inspector Time-Travel History.',
+  },
+  {
+    title: '5/5 · Legacy Static UI Comparison',
+    detail:
+      'Compare against a fixed 8-widget static dashboard with zero pruning or hierarchy—click Switch to WebMorph anytime.',
+  },
+];
+
 function getLayoutSignature(recipe) {
   if (!recipe) return '';
   const visibleSig = recipe.widgets
@@ -94,6 +134,35 @@ function getLayoutSignature(recipe) {
 
 function getWidgetTitle(widgetId) {
   return WIDGET_CATALOG.find((w) => w.id === widgetId)?.title || widgetId;
+}
+
+function computeLayoutDiffs(prevRecipe, nextRecipe) {
+  if (!prevRecipe || !nextRecipe) return [];
+  const prevMap = Object.fromEntries(prevRecipe.widgets.map((w) => [w.id, w]));
+  const diffs = [];
+  for (const nextW of nextRecipe.widgets) {
+    const prevW = prevMap[nextW.id];
+    if (!prevW) continue;
+    if (prevW.state !== nextW.state || prevW.colSpan !== nextW.colSpan) {
+      const shortName = nextW.title.split(' ')[0];
+      diffs.push(
+        `${shortName}: ${prevW.state}(${prevW.colSpan}c) → ${nextW.state}(${nextW.colSpan}c)`
+      );
+    }
+  }
+  return diffs.slice(0, 3);
+}
+
+function formatClockTime(ts) {
+  try {
+    return new Date(ts).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  } catch {
+    return '';
+  }
 }
 
 function loadSavedSignals() {
@@ -137,38 +206,125 @@ function loadSavedSignals() {
 }
 
 export default function App() {
+  const urlHydration = useMemo(() => decodeWarRoomUrl(), []);
   const savedSignals = useMemo(() => loadSavedSignals(), []);
 
-  const [query, setQuery] = useState('');
-  const [activePreset, setActivePreset] = useState('overview');
-  const [urgencyMode, setUrgencyMode] = useState('auto');
-  const [accessibleMode, setAccessibleMode] = useState(false);
-  const [liveSpike, setLiveSpike] = useState(false);
+  const [query, setQuery] = useState(urlHydration?.query ?? '');
+  const [activePreset, setActivePreset] = useState(
+    urlHydration?.activePreset ?? 'overview'
+  );
+  const [urgencyMode, setUrgencyMode] = useState(
+    urlHydration?.urgencyMode ?? 'auto'
+  );
+  const [accessibleMode, setAccessibleMode] = useState(
+    urlHydration?.accessibleMode ?? false
+  );
+  const [liveSpike, setLiveSpike] = useState(urlHydration?.liveSpike ?? false);
   const [isStaticCompare, setIsStaticCompare] = useState(false);
   const [showInspector, setShowInspector] = useState(true);
-  const [showXray, setShowXray] = useState(false);
+  const [showXray, setShowXray] = useState(urlHydration?.showXray ?? false);
 
-  const [pinnedIds, setPinnedIds] = useState(savedSignals.pinnedIds);
+  const [pinnedIds, setPinnedIds] = useState(
+    urlHydration ? urlHydration.pinnedIds : savedSignals.pinnedIds
+  );
   const [dismissedIds, setDismissedIds] = useState(savedSignals.dismissedIds);
   const [behaviorEvents, setBehaviorEvents] = useState(
     savedSignals.behaviorEvents
   );
-  const [lockedSpans, setLockedSpans] = useState(savedSignals.lockedSpans);
+  const [lockedSpans, setLockedSpans] = useState(
+    urlHydration ? urlHydration.lockedSpans : savedSignals.lockedSpans
+  );
   const [engineWeights, setEngineWeights] = useState(
-    savedSignals.engineWeights
+    urlHydration ? urlHydration.engineWeights : savedSignals.engineWeights
   );
   const [liveState, setLiveState] = useState(INITIAL_LIVE_STATE);
-  const [lastFeedback, setLastFeedback] = useState('');
+  const [lastFeedback, setLastFeedback] = useState(
+    urlHydration ? 'Restored War-Room configuration from shared URL.' : ''
+  );
 
-  // Exponential decay clock + Anti-Thrash Focus Lock state
+  // Decay clock + Anti-Thrash Focus Lock
   const [nowTs, setNowTs] = useState(() => Date.now());
   const [antiThrashEnabled, setAntiThrashEnabled] = useState(true);
   const [hoveredWidgetId, setHoveredWidgetId] = useState(null);
   const [demoLockWidgetId, setDemoLockWidgetId] = useState(null);
   const [stableStates, setStableStates] = useState({});
 
+  // Rolling Z-Score Telemetry Stream & 3s Pre-Morph Consent
+  const [streamRunning, setStreamRunning] = useState(true);
+  const [spikeInjected, setSpikeInjected] = useState(
+    urlHydration?.liveSpike ?? false
+  );
+  const [telemetry, setTelemetry] = useState(() => createInitialTelemetry());
+  const [preMorphSeconds, setPreMorphSeconds] = useState(null);
+  const [anomalyHeld, setAnomalyHeld] = useState(false);
+
+  // Time-Travel History, Shareable URL, Voice Intent & Guided Tour
+  const [morphHistory, setMorphHistory] = useState([]);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [tourStep, setTourStep] = useState(null);
+  const [isListening, setIsListening] = useState(false);
+
   const bypassLockRef = useRef(false);
+  const skipHistoryRef = useRef(false);
   const demoTimerRef = useRef(null);
+  const tourTimerRef = useRef(null);
+  const recognitionRef = useRef(null);
+
+  // Live 2s FinTech telemetry ticker
+  useEffect(() => {
+    if (!streamRunning) return undefined;
+    const interval = setInterval(() => {
+      setTelemetry((prev) =>
+        stepTelemetry(prev, {
+          spikeActive: spikeInjected || liveSpike,
+          reroutedToAxis: liveState.reroutedToAxis,
+        })
+      );
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [streamRunning, spikeInjected, liveSpike, liveState.reroutedToAxis]);
+
+  // Trigger 3-second Pre-Morph countdown when Z-score breaches +2.5σ
+  useEffect(() => {
+    if (
+      telemetry.isAnomaly &&
+      !liveSpike &&
+      !anomalyHeld &&
+      !accessibleMode &&
+      !isStaticCompare &&
+      !liveState.reroutedToAxis &&
+      preMorphSeconds === null
+    ) {
+      setPreMorphSeconds(3);
+    }
+  }, [
+    telemetry.isAnomaly,
+    liveSpike,
+    anomalyHeld,
+    accessibleMode,
+    isStaticCompare,
+    liveState.reroutedToAxis,
+    preMorphSeconds,
+  ]);
+
+  // Countdown tick for 3s Pre-Morph consent banner
+  useEffect(() => {
+    if (preMorphSeconds === null) return undefined;
+    if (preMorphSeconds <= 0) {
+      setPreMorphSeconds(null);
+      setActivePreset('overview');
+      setQuery('');
+      setLiveSpike(true);
+      setLastFeedback(
+        `Z-Score +${telemetry.zScore}σ confirmed — auto-morphed workspace to Incident Triage.`
+      );
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setPreMorphSeconds((s) => (s !== null ? s - 1 : null));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [preMorphSeconds, telemetry.zScore]);
 
   // Tick decay clock every 3s while active behavioral signals exist
   useEffect(() => {
@@ -189,6 +345,8 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
+      if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
+      if (recognitionRef.current) recognitionRef.current.stop();
     };
   }, []);
 
@@ -209,7 +367,7 @@ export default function App() {
     }
   }, [pinnedIds, dismissedIds, behaviorEvents, lockedSpans, engineWeights]);
 
-  // Live recipe computed continuously by the Morph Engine
+  // Continuous Morph Engine calculation
   const liveRecipe = useMemo(
     () =>
       computeMorphRecipe({
@@ -241,6 +399,8 @@ export default function App() {
 
   // Committed recipe rendered on screen (frozen during Anti-Thrash Focus Lock)
   const [committedRecipe, setCommittedRecipe] = useState(liveRecipe);
+  const lastRecordedSigRef = useRef(getLayoutSignature(liveRecipe));
+
   const activeLockWidgetId = antiThrashEnabled
     ? demoLockWidgetId || hoveredWidgetId
     : null;
@@ -250,12 +410,46 @@ export default function App() {
     Boolean(activeLockWidgetId) &&
     getLayoutSignature(liveRecipe) !== getLayoutSignature(committedRecipe);
 
+  // Commit recipe & capture immutable Time-Travel snapshot on layout transitions
   useEffect(() => {
-    const layoutChanged =
-      getLayoutSignature(liveRecipe) !== getLayoutSignature(committedRecipe);
+    const nextSig = getLayoutSignature(liveRecipe);
+    const prevSig = getLayoutSignature(committedRecipe);
+    const layoutChanged = nextSig !== prevSig;
 
     if (!activeLockWidgetId || !layoutChanged || bypassLockRef.current) {
       bypassLockRef.current = false;
+
+      if (
+        layoutChanged &&
+        !skipHistoryRef.current &&
+        nextSig !== lastRecordedSigRef.current
+      ) {
+        const diffs = computeLayoutDiffs(committedRecipe, liveRecipe);
+        lastRecordedSigRef.current = nextSig;
+        const snapshot = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: Date.now(),
+          label: liveRecipe.intentLabel,
+          diffs,
+          visibleCount: liveRecipe.visibleCount,
+          state: {
+            query,
+            activePreset,
+            urgencyMode,
+            accessibleMode,
+            liveSpike,
+            engineWeights: { ...engineWeights },
+            pinnedIds: [...pinnedIds],
+            dismissedIds: [...dismissedIds],
+            lockedSpans: { ...lockedSpans },
+          },
+        };
+        setMorphHistory((prev) => [snapshot, ...prev].slice(0, 8));
+      } else if (skipHistoryRef.current) {
+        skipHistoryRef.current = false;
+        lastRecordedSigRef.current = nextSig;
+      }
+
       setCommittedRecipe(liveRecipe);
 
       setStableStates((prev) => {
@@ -270,27 +464,26 @@ export default function App() {
         return changed ? next : prev;
       });
     }
-  }, [liveRecipe, committedRecipe, activeLockWidgetId]);
+  }, [
+    liveRecipe,
+    committedRecipe,
+    activeLockWidgetId,
+    query,
+    activePreset,
+    urgencyMode,
+    accessibleMode,
+    liveSpike,
+    engineWeights,
+    pinnedIds,
+    dismissedIds,
+    lockedSpans,
+  ]);
 
   const recipe = committedRecipe;
 
-  // Human-readable diff of what's queued behind the Focus Lock
   const queuedDiffs = useMemo(() => {
     if (!hasQueuedMorph) return [];
-    const committedMap = Object.fromEntries(
-      committedRecipe.widgets.map((w) => [w.id, w])
-    );
-    const diffs = [];
-    for (const nextW of liveRecipe.widgets) {
-      const curW = committedMap[nextW.id];
-      if (!curW) continue;
-      if (curW.state !== nextW.state || curW.colSpan !== nextW.colSpan) {
-        diffs.push(
-          `${nextW.title.split(' ')[0]}: ${curW.state}(${curW.colSpan}c) → ${nextW.state}(${nextW.colSpan}c)`
-        );
-      }
-    }
-    return diffs.slice(0, 3);
+    return computeLayoutDiffs(committedRecipe, liveRecipe);
   }, [hasQueuedMorph, committedRecipe, liveRecipe]);
 
   const displayedWidgets = useMemo(() => {
@@ -325,6 +518,164 @@ export default function App() {
   const isAlertMood = !isStaticCompare && recipe.themeMood === 'alert';
   const isFocusMood = !isStaticCompare && recipe.themeMood === 'accessible';
 
+  // Guided Tour choreography
+  function applyTourStep(stepIdx) {
+    bypassLockRef.current = true;
+    setTourStep(stepIdx);
+
+    if (stepIdx === 0) {
+      setIsStaticCompare(false);
+      setShowInspector(true);
+      setShowXray(false);
+      setAccessibleMode(false);
+      setLiveSpike(false);
+      setSpikeInjected(false);
+      setPreMorphSeconds(null);
+      setAnomalyHeld(false);
+      setQuery('');
+      setActivePreset('overview');
+      setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
+    } else if (stepIdx === 1) {
+      setShowXray(true);
+      setEngineWeights({ intent: 1.4, urgency: 1.5, behavior: 1.2 });
+    } else if (stepIdx === 2) {
+      setAnomalyHeld(false);
+      setSpikeInjected(true);
+      setTelemetry((prev) =>
+        stepTelemetry(prev, { spikeActive: true, reroutedToAxis: false })
+      );
+      setPreMorphSeconds(3);
+    } else if (stepIdx === 3) {
+      setPreMorphSeconds(null);
+      setLiveSpike(true);
+    } else if (stepIdx === 4) {
+      setIsStaticCompare(true);
+    }
+  }
+
+  useEffect(() => {
+    if (tourStep === null) return undefined;
+    if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
+    if (tourStep < TOUR_STEPS.length - 1) {
+      const delay = tourStep === 2 ? 3200 : 4200;
+      tourTimerRef.current = setTimeout(() => {
+        applyTourStep(tourStep + 1);
+      }, delay);
+    }
+    return () => {
+      if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
+    };
+  }, [tourStep]);
+
+  function handleToggleTour() {
+    if (tourStep !== null) {
+      if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
+      setTourStep(null);
+      setIsStaticCompare(false);
+      setLastFeedback('Guided architecture tour stopped.');
+      return;
+    }
+    applyTourStep(0);
+  }
+
+  function handleVoiceIntent() {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setLastFeedback(
+        'Voice API unavailable in this browser — type or click any quick-intent chip.'
+      );
+      return;
+    }
+
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setIsListening(true);
+      setLastFeedback('Listening for voice intent (e.g., "Why are HDFC UPI payments failing?")...');
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (transcript) {
+        handleQueryChange(transcript);
+        setLastFeedback(`Voice intent captured: "${transcript}"`);
+      }
+    };
+
+    recognition.onerror = () => {
+      setIsListening(false);
+      setLastFeedback('Microphone access skipped — type an intent directly.');
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+  }
+
+  function handleRollback(snapshot) {
+    bypassLockRef.current = true;
+    skipHistoryRef.current = true;
+    setDemoLockWidgetId(null);
+    setPreMorphSeconds(null);
+    setIsStaticCompare(false);
+
+    const s = snapshot.state;
+    setQuery(s.query);
+    setActivePreset(s.activePreset);
+    setUrgencyMode(s.urgencyMode);
+    setAccessibleMode(s.accessibleMode);
+    setLiveSpike(s.liveSpike);
+    setSpikeInjected(s.liveSpike);
+    setEngineWeights(s.engineWeights);
+    setPinnedIds(s.pinnedIds);
+    setDismissedIds(s.dismissedIds);
+    setLockedSpans(s.lockedSpans);
+    setLastFeedback(
+      `Time-Travel Rollback restored "${snapshot.label}" from ${formatClockTime(snapshot.timestamp)}.`
+    );
+  }
+
+  function handleCopyShareUrl() {
+    const shareUrl = encodeWarRoomUrl({
+      activePreset,
+      query,
+      urgencyMode,
+      accessibleMode,
+      liveSpike,
+      showXray,
+      engineWeights,
+      pinnedIds,
+      lockedSpans,
+    });
+    try {
+      window.history.replaceState({}, '', shareUrl);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(shareUrl);
+      }
+    } catch {
+      // Ignore clipboard permission errors
+    }
+    setCopiedUrl(true);
+    setLastFeedback(
+      'War-Room URL encoded & copied — reload or share to reproduce this exact layout.'
+    );
+    setTimeout(() => setCopiedUrl(false), 2500);
+  }
+
   function flushQueuedMorphNow() {
     if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
     setDemoLockWidgetId(null);
@@ -337,6 +688,7 @@ export default function App() {
     setIsStaticCompare(false);
     setAccessibleMode(false);
     setAntiThrashEnabled(true);
+    setPreMorphSeconds(null);
     const targetId =
       displayedWidgets.find((w) => w.id === 'failed_txns')?.id ||
       displayedWidgets[0]?.id ||
@@ -353,6 +705,7 @@ export default function App() {
         timestamp: Date.now(),
       },
     ]);
+    setSpikeInjected(true);
     setLiveSpike(true);
     setLastFeedback(
       `Anti-Thrash Demo: Locked "${getWidgetTitle(targetId)}" for 4s while spike arrived — layout queued safely.`
@@ -380,8 +733,10 @@ export default function App() {
   function handlePresetSelect(presetId) {
     bypassLockRef.current = true;
     setDemoLockWidgetId(null);
+    setPreMorphSeconds(null);
     setIsStaticCompare(false);
     setLiveSpike(false);
+    setSpikeInjected(false);
     setQuery('');
     setActivePreset(presetId);
     setAccessibleMode(presetId === 'focus');
@@ -390,6 +745,7 @@ export default function App() {
   function handleToggleFocus() {
     bypassLockRef.current = true;
     setDemoLockWidgetId(null);
+    setPreMorphSeconds(null);
     setIsStaticCompare(false);
     if (accessibleMode) {
       setAccessibleMode(false);
@@ -404,20 +760,30 @@ export default function App() {
     setIsStaticCompare(false);
     setAccessibleMode(false);
     setQuery('');
-    setLiveSpike((prev) => {
-      const next = !prev;
-      if (next) {
-        setActivePreset('overview');
-        setLastFeedback(
-          'Telemetry Spike Injected (14,200 ms) — WebMorph auto-reconfigured to Incident Triage.'
-        );
-      } else {
-        setLastFeedback(
-          'Live spike resolved — workspace morphed back to Executive Overview.'
-        );
-      }
-      return next;
-    });
+
+    const currentlyActive = spikeInjected || liveSpike;
+    if (!currentlyActive) {
+      setAnomalyHeld(false);
+      setSpikeInjected(true);
+      setTelemetry((prev) =>
+        stepTelemetry(prev, { spikeActive: true, reroutedToAxis: false })
+      );
+      setPreMorphSeconds(3);
+      setLastFeedback(
+        'HDFC UPI latency spike injected (>2.5σ) — 3s Pre-Morph consent countdown active.'
+      );
+    } else {
+      setSpikeInjected(false);
+      setLiveSpike(false);
+      setPreMorphSeconds(null);
+      setAnomalyHeld(false);
+      setTelemetry((prev) =>
+        stepTelemetry(prev, { spikeActive: false, reroutedToAxis: false })
+      );
+      setLastFeedback(
+        'Live spike resolved — telemetry normalized and workspace restored to Executive Overview.'
+      );
+    }
   }
 
   function handleTogglePin(widgetId) {
@@ -549,28 +915,38 @@ export default function App() {
 
   function handleResetSession() {
     if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
+    if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
     bypassLockRef.current = true;
+    skipHistoryRef.current = true;
+    setTourStep(null);
     setDemoLockWidgetId(null);
     setHoveredWidgetId(null);
+    setPreMorphSeconds(null);
+    setAnomalyHeld(false);
+    setSpikeInjected(false);
+    setTelemetry(createInitialTelemetry());
     setQuery('');
     setActivePreset('overview');
     setUrgencyMode('auto');
     setAccessibleMode(false);
     setLiveSpike(false);
     setIsStaticCompare(false);
+    setShowXray(false);
     setPinnedIds([]);
     setDismissedIds([]);
     setBehaviorEvents([]);
     setLockedSpans({});
     setStableStates({});
+    setMorphHistory([]);
     setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
     setLiveState(INITIAL_LIVE_STATE);
     try {
       localStorage.removeItem(STORAGE_KEY);
+      window.history.replaceState({}, '', window.location.pathname);
     } catch {
       // Ignore
     }
-    setLastFeedback('Workspace, behavioral decay memory & constraint locks reset.');
+    setLastFeedback('Workspace, Z-score stream, history & weights reset.');
   }
 
   const totalLearnedSignals =
@@ -633,15 +1009,38 @@ export default function App() {
           {/* Top Controls */}
           <div className="flex flex-wrap items-center gap-2">
             <button
+              onClick={handleToggleTour}
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                tourStep !== null
+                  ? 'border-ok bg-ok text-white'
+                  : 'border-white bg-white text-navy hover:bg-paper'
+              }`}
+            >
+              {tourStep !== null ? (
+                <>
+                  <Square className="h-3 w-3" />
+                  Stop Tour
+                </>
+              ) : (
+                <>
+                  <Play className="h-3 w-3" />
+                  Guided Tour
+                </>
+              )}
+            </button>
+
+            <button
               onClick={handleToggleLiveSpike}
               className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                liveSpike
+                spikeInjected || liveSpike
                   ? 'border-alert bg-alert text-white'
                   : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
               }`}
             >
               <Zap className="h-3.5 w-3.5" />
-              {liveSpike ? 'Resolve Live Spike' : 'Simulate Live Spike'}
+              {spikeInjected || liveSpike
+                ? 'Resolve Live Spike'
+                : 'Simulate Z-Spike'}
             </button>
 
             <button
@@ -714,7 +1113,7 @@ export default function App() {
             >
               <AlertTriangle className="h-3.5 w-3.5" />
               {urgencyMode === 'critical'
-                ? 'Urgency: Forced Critical'
+                ? 'Urgency: Critical'
                 : 'Urgency: Auto'}
             </button>
 
@@ -727,7 +1126,29 @@ export default function App() {
               }`}
             >
               <Eye className="h-3.5 w-3.5" />
-              Focus Mode
+              Focus
+            </button>
+
+            <button
+              onClick={handleCopyShareUrl}
+              title="Encode active preset, weights & pins into a shareable War-Room URL"
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                copiedUrl
+                  ? 'border-ok bg-ok text-white'
+                  : 'border-white/30 bg-navy-deep text-white/90 hover:border-white'
+              }`}
+            >
+              {copiedUrl ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  URL Copied
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share State
+                </>
+              )}
             </button>
 
             <button
@@ -739,7 +1160,7 @@ export default function App() {
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Morph Inspector
+              Inspector
             </button>
 
             <button
@@ -759,7 +1180,7 @@ export default function App() {
             <div className="mx-auto max-w-[1440px] flex flex-wrap items-center justify-between gap-2 font-mono-num">
               <span>
                 {liveSpike
-                  ? 'AUTONOMOUS TELEMETRY ALERT: HDFC Nodal UPI Switch hit 14,200 ms (504 timeout surge) — UI auto-morphed.'
+                  ? `AUTONOMOUS Z-SCORE MORPH: HDFC Nodal UPI Switch surged to ${telemetry.latencyMs} ms (+${telemetry.zScore}σ) — UI auto-morphed.`
                   : 'ACTIVE INCIDENT: HDFC Nodal UPI Switch 504 timeout spike — UI reconfigured for rapid triage.'}
               </span>
               <span>
@@ -776,24 +1197,44 @@ export default function App() {
       <section className="border-b border-hairline bg-surface">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-4 space-y-3">
           <div className="flex flex-col md:flex-row md:items-center gap-3">
-            <div className="relative flex-1">
+            <div className="relative flex-1 flex items-center">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
-                placeholder="Tell WebMorph your intent (e.g., 'why are HDFC UPI payments failing?' or 'approve NEFT payouts')..."
-                className="w-full border border-navy bg-paper pl-10 pr-10 py-2.5 text-sm text-ink placeholder:text-muted focus:bg-surface focus:outline-none"
+                placeholder="Tell WebMorph your intent by typing or voice (e.g., 'why are HDFC UPI payments failing?')..."
+                className="w-full border border-navy bg-paper pl-10 pr-20 py-2.5 text-sm text-ink placeholder:text-muted focus:bg-surface focus:outline-none"
               />
               {query && (
                 <button
                   onClick={() => handleQueryChange('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
+                  className="absolute right-11 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
                   aria-label="Clear intent query"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
+              <button
+                onClick={handleVoiceIntent}
+                title={
+                  isListening
+                    ? 'Stop voice listening'
+                    : 'Speak an operational intent (Web Speech API)'
+                }
+                className={`absolute right-2 top-1/2 -translate-y-1/2 border p-1.5 cursor-pointer transition-colors ${
+                  isListening
+                    ? 'border-alert bg-alert text-white animate-pulse'
+                    : 'border-hairline bg-surface text-navy hover:border-navy'
+                }`}
+                aria-label="Voice intent input"
+              >
+                {isListening ? (
+                  <MicOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Mic className="h-3.5 w-3.5" />
+                )}
+              </button>
             </div>
 
             <div className="flex items-center gap-2 font-mono-num text-xs text-muted shrink-0">
@@ -866,6 +1307,40 @@ export default function App() {
 
       {/* Main Workspace + Live Morph Inspector */}
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 py-5">
+        {/* Live Z-Score Telemetry Stream + 3s Pre-Morph Consent + Guided Tour */}
+        <TelemetryBar
+          telemetry={telemetry}
+          streamRunning={streamRunning}
+          onToggleStream={() => setStreamRunning((r) => !r)}
+          reroutedToAxis={liveState.reroutedToAxis}
+          preMorphSeconds={preMorphSeconds}
+          onMorphNow={() => {
+            bypassLockRef.current = true;
+            setPreMorphSeconds(null);
+            setActivePreset('overview');
+            setQuery('');
+            setLiveSpike(true);
+            setLastFeedback(
+              `Operator confirmed Z-Score morph (+${telemetry.zScore}σ) immediately.`
+            );
+          }}
+          onHoldLayout={() => {
+            setPreMorphSeconds(null);
+            setAnomalyHeld(true);
+            setLastFeedback(
+              'Operator held current layout — autonomous Z-score morph suppressed.'
+            );
+          }}
+          tourStep={tourStep}
+          tourSteps={TOUR_STEPS}
+          onNextTourStep={() => {
+            if (tourStep !== null && tourStep < TOUR_STEPS.length - 1) {
+              applyTourStep(tourStep + 1);
+            }
+          }}
+          onStopTour={handleToggleTour}
+        />
+
         {/* Anti-Thrash Queued Morph Banner */}
         {hasQueuedMorph && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-warn bg-warn/10 px-4 py-2.5">
@@ -1102,8 +1577,8 @@ export default function App() {
                       {showXray && (
                         <div className="border-b border-navy/20 bg-navy-deep px-4 py-1.5 font-mono-num text-[10px] text-white flex flex-wrap items-center justify-between gap-2">
                           <span>
-                            FORMULA: Base {b.base} + Intent {b.intentBoost} + Urgency{' '}
-                            {b.urgencyBoost} + Decay {b.behaviorBoost}
+                            FORMULA: Base {b.base} + Intent {b.intentBoost} +
+                            Urgency {b.urgencyBoost} + Decay {b.behaviorBoost}
                             {b.pinDelta !== 0
                               ? ` + Pin ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
                               : ''}{' '}
@@ -1151,181 +1626,24 @@ export default function App() {
 
           {/* Live Morph Inspector Drawer */}
           {showInspector && (
-            <aside className="border border-navy bg-surface">
-              <div className="flex items-center justify-between border-b border-navy bg-navy px-4 py-3 text-white">
-                <div>
-                  <p className="font-mono-num text-[10px] uppercase tracking-widest text-white/70">
-                    Live Engine Telemetry
-                  </p>
-                  <h3 className="text-sm font-semibold">Morph Inspector</h3>
-                </div>
-                <button
-                  onClick={() => setShowInspector(false)}
-                  className="border border-white/30 p-1 text-white/80 hover:border-white hover:text-white cursor-pointer"
-                  aria-label="Close inspector"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              {/* Anti-Thrash & Decay Guard Controls */}
-              <div className="border-b border-hairline bg-surface-subtle p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy flex items-center gap-1.5">
-                    <Clock className="h-3 w-3" />
-                    Anti-Thrash & Decay (τ½ 45s)
-                  </p>
-                  <span
-                    className={`font-mono-num text-[10px] font-semibold ${
-                      hasQueuedMorph ? 'text-warn' : 'text-ok'
-                    }`}
-                  >
-                    {hasQueuedMorph
-                      ? 'MORPH QUEUED'
-                      : activeLockWidgetId
-                        ? 'POINTER GUARDED'
-                        : 'READY'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted leading-snug">
-                  Hovering inside any card holds reactive shifts until cursor
-                  exit. Hysteresis band: ±4 pts.
-                </p>
-                <button
-                  onClick={handleDemoFocusLock}
-                  className="w-full border border-navy bg-navy px-2.5 py-1.5 font-mono-num text-[11px] font-medium text-white hover:bg-navy-deep cursor-pointer"
-                >
-                  Test Focus Lock (4s Queued Spike)
-                </button>
-              </div>
-
-              {/* Live Engine Weight Tuners */}
-              <div className="border-b border-hairline bg-paper/80 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy">
-                    Scoring Multipliers
-                  </p>
-                  <button
-                    onClick={() => {
-                      bypassLockRef.current = true;
-                      setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
-                    }}
-                    className="font-mono-num text-[10px] text-muted hover:text-navy underline cursor-pointer"
-                  >
-                    Default 1.0×
-                  </button>
-                </div>
-
-                {[
-                  { key: 'intent', label: 'Intent Weight' },
-                  { key: 'urgency', label: 'Urgency Weight' },
-                  { key: 'behavior', label: 'Behavior Weight' },
-                ].map(({ key, label }) => (
-                  <div key={key} className="space-y-1">
-                    <div className="flex items-center justify-between font-mono-num text-[10px]">
-                      <span className="text-ink">{label}</span>
-                      <span className="font-semibold text-navy">
-                        {engineWeights[key].toFixed(1)}×
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.5"
-                      max="2.0"
-                      step="0.1"
-                      value={engineWeights[key]}
-                      onChange={(e) => handleWeightChange(key, e.target.value)}
-                      className="w-full accent-navy cursor-pointer h-1.5 bg-hairline"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              {/* Engine Decision Log */}
-              <div className="border-b border-hairline bg-surface-subtle p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-navy">
-                    Solver Decisions
-                  </p>
-                  <span className="font-mono-num text-[10px] text-ok">
-                    Memory: {totalLearnedSignals} signals
-                  </span>
-                </div>
-                {recipe.decisionLog.map((entry, idx) => (
-                  <p
-                    key={idx}
-                    className="font-mono-num text-[11px] leading-relaxed text-ink"
-                  >
-                    → {entry}
-                  </p>
-                ))}
-              </div>
-
-              {/* All 8 Widget Scores */}
-              <div className="divide-y divide-hairline max-h-[380px] overflow-y-auto">
-                {recipe.widgets.map((w) => (
-                  <div
-                    key={w.id}
-                    className={`p-3 space-y-1.5 ${
-                      w.state === 'hidden'
-                        ? 'bg-paper/70 opacity-75'
-                        : 'bg-surface'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-navy truncate flex items-center gap-1">
-                        {w.isPinned && (
-                          <Lock className="h-3 w-3 text-navy shrink-0" />
-                        )}
-                        {w.title}
-                      </span>
-                      <span className="font-mono-num text-xs font-bold text-ink">
-                        {w.score}/100
-                      </span>
-                    </div>
-
-                    <div className="h-1.5 w-full bg-paper border border-hairline">
-                      <div
-                        className={`h-full transition-all duration-300 ${
-                          w.state === 'hidden'
-                            ? 'bg-muted/40'
-                            : w.score >= 85
-                              ? 'bg-navy'
-                              : 'bg-navy/60'
-                        }`}
-                        style={{ width: `${w.score}%` }}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="font-mono-num text-[10px] uppercase text-muted">
-                        <strong className="text-ink">{w.state}</strong>
-                        {w.colSpan > 0 ? ` · ${w.colSpan}/12c` : ''}
-                        {w.behaviorHeat > 0 ? ` · 🔥+${w.behaviorHeat}` : ''}
-                      </span>
-                      {w.isDismissed ? (
-                        <button
-                          onClick={() => handleRestore(w.id)}
-                          className="font-mono-num text-[10px] font-semibold text-navy underline cursor-pointer"
-                        >
-                          Restore
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => handleTogglePin(w.id)}
-                          className="font-mono-num text-[10px] font-semibold text-navy underline cursor-pointer"
-                        >
-                          {w.isPinned ? 'Unpin' : 'Pin'}
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-muted leading-snug">
-                      {w.reason}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </aside>
+            <MorphInspector
+              recipe={recipe}
+              engineWeights={engineWeights}
+              onWeightChange={handleWeightChange}
+              onResetWeights={() => {
+                bypassLockRef.current = true;
+                setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
+              }}
+              hasQueuedMorph={hasQueuedMorph}
+              activeLockWidgetId={activeLockWidgetId}
+              onDemoFocusLock={handleDemoFocusLock}
+              totalLearnedSignals={totalLearnedSignals}
+              morphHistory={morphHistory}
+              onRollback={handleRollback}
+              onTogglePin={handleTogglePin}
+              onRestore={handleRestore}
+              onClose={() => setShowInspector(false)}
+            />
           )}
         </div>
       </main>
