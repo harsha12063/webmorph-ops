@@ -12,8 +12,8 @@ function LatencySparkline({ history, isAnomaly }) {
   const maxVal = Math.max(400, ...values);
   const minVal = Math.min(180, ...values);
   const range = Math.max(1, maxVal - minVal);
-  const width = 96;
-  const height = 18;
+  const width = 92;
+  const height = 20;
 
   const points = values
     .map((v, idx) => {
@@ -29,12 +29,14 @@ function LatencySparkline({ history, isAnomaly }) {
       height={height}
       viewBox={`0 0 ${width} ${height}`}
       className="shrink-0 overflow-visible"
-      aria-label="Live HDFC latency sparkline"
+      aria-label="Live HDFC UPI response trend"
     >
       <polyline
         fill="none"
-        stroke={isAnomaly ? '#b91c1c' : '#475569'}
-        strokeWidth="1.5"
+        stroke={isAnomaly ? '#dc2626' : '#0f766e'}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         points={points}
       />
     </svg>
@@ -58,152 +60,168 @@ export function TelemetryBar({
   const zSign = telemetry.zScore >= 0 ? '+' : '';
 
   return (
-    <div className="space-y-2.5 mb-4">
-      {/* Slim Baseline Telemetry Ticker */}
+    <div className="space-y-3 mb-5">
+      {/* Plain-English Live Gateway Status Strip */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 border px-3.5 py-1.5 ${
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 shadow-xs transition-colors ${
           telemetry.isAnomaly
-            ? 'border-alert/60 bg-alert/5'
-            : 'border-hairline bg-surface'
+            ? 'border-red-300 bg-red-50/80'
+            : 'border-slate-200 bg-white'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono-num text-[11px] text-muted">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
           <button
             onClick={onToggleStream}
-            className="inline-flex items-center gap-1.5 font-medium text-ink hover:text-navy cursor-pointer"
-            title={streamRunning ? 'Pause live stream' : 'Resume live stream'}
+            className="inline-flex items-center gap-1.5 font-medium text-slate-800 hover:text-slate-950 cursor-pointer"
+            title={streamRunning ? 'Pause live feed' : 'Resume live feed'}
           >
             <Radio
-              className={`h-3 w-3 ${
+              className={`h-3.5 w-3.5 ${
                 telemetry.isAnomaly
-                  ? 'text-alert animate-pulse'
+                  ? 'text-red-600 animate-pulse'
                   : streamRunning
-                    ? 'text-ok'
-                    : 'text-muted'
+                    ? 'text-emerald-600'
+                    : 'text-slate-400'
               }`}
             />
-            <span>{streamRunning ? 'Live' : 'Paused'}</span>
+            <span>{streamRunning ? 'Live Feed' : 'Feed Paused'}</span>
             {streamRunning ? (
-              <Pause className="h-2.5 w-2.5 text-muted" />
+              <Pause className="h-3 w-3 text-slate-400" />
             ) : (
-              <Play className="h-2.5 w-2.5 text-muted" />
+              <Play className="h-3 w-3 text-slate-400" />
             )}
           </button>
 
-          <span className="text-hairline">|</span>
+          <span className="text-slate-300">|</span>
 
-          <span>
-            HDFC UPI{' '}
-            <strong className={telemetry.isAnomaly ? 'text-alert' : 'text-ink'}>
-              {telemetry.latencyMs} ms
-            </strong>{' '}
-            <span>(μ {telemetry.mean} ms)</span>
-          </span>
-
-          <span>
-            Z{' '}
+          <span className="flex items-center gap-1.5">
+            <span>HDFC UPI Gateway:</span>
             <strong
-              className={
+              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                 telemetry.isAnomaly
-                  ? 'bg-alert px-1.5 py-0.5 text-white'
-                  : 'text-ink'
-              }
+                  ? 'bg-red-600 text-white'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              }`}
             >
-              {zSign}
-              {telemetry.zScore}σ
+              {telemetry.isAnomaly ? 'Outage Detected' : 'Healthy'}
             </strong>
           </span>
 
+          <span>
+            Response:{' '}
+            <strong
+              className={`font-mono-num ${
+                telemetry.isAnomaly ? 'text-red-700' : 'text-slate-900'
+              }`}
+            >
+              {telemetry.latencyMs} ms
+            </strong>
+          </span>
+
+          {telemetry.isAnomaly && (
+            <span className="font-mono-num text-[11px] font-semibold text-red-700">
+              ({zSign}
+              {telemetry.zScore}σ spike)
+            </span>
+          )}
+
           <span className="hidden sm:inline">
-            TPS <strong className="text-ink">{telemetry.tps}</strong>
+            Traffic:{' '}
+            <strong className="font-mono-num text-slate-900">
+              {telemetry.tps} txns/s
+            </strong>
           </span>
 
           <span className="hidden md:inline">
-            Err{' '}
-            <strong className={telemetry.errorRate > 2 ? 'text-alert' : 'text-ink'}>
+            Failures:{' '}
+            <strong
+              className={`font-mono-num ${
+                telemetry.errorRate > 2 ? 'text-red-700' : 'text-slate-900'
+              }`}
+            >
               {telemetry.errorRate}%
             </strong>
           </span>
 
           {reroutedToAxis && (
-            <span className="border border-ok/40 bg-ok/10 px-1.5 py-0.5 text-[10px] font-medium text-ok">
-              Axis failover
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+              Rerouted to Axis Backup
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <LatencySparkline
             history={telemetry.history}
             isAnomaly={telemetry.isAnomaly}
           />
-          <span className="font-mono-num text-[10px] text-muted hidden sm:inline">
-            #{telemetry.tickCount}
+          <span className="text-[11px] text-slate-400 hidden sm:inline">
+            2s live
           </span>
         </div>
       </div>
 
       {/* 3-Second Pre-Morph Consent Banner */}
       {preMorphSeconds !== null && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-alert bg-alert text-white px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-700 bg-red-600 text-white px-4 py-3 shadow-md">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span className="font-mono-num font-semibold">
-              {zSign}
-              {telemetry.zScore}σ anomaly
-            </span>
             <span>
-              HDFC UPI latency reached{' '}
-              <strong className="font-mono-num">{telemetry.latencyMs} ms</strong>.
-              Switching to Incident Triage in{' '}
+              <strong>Bank Outage Detected:</strong> HDFC UPI slowed to{' '}
+              <strong className="font-mono-num">{telemetry.latencyMs} ms</strong>{' '}
+              ({zSign}
+              {telemetry.zScore}σ above normal). Rearranging dashboard for
+              outage recovery in{' '}
               <strong className="font-mono-num underline">
                 {preMorphSeconds}s
               </strong>
-              .
+              ...
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={onMorphNow}
-              className="border border-white bg-white px-3 py-1 font-mono-num text-[11px] font-semibold text-alert hover:bg-paper cursor-pointer"
+              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer transition-colors"
             >
-              Morph Now
+              Switch Now
             </button>
             <button
               onClick={onHoldLayout}
-              className="border border-white/60 bg-transparent px-3 py-1 font-mono-num text-[11px] text-white hover:bg-white/10 cursor-pointer"
+              className="rounded-lg border border-white/50 bg-transparent px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 cursor-pointer transition-colors"
             >
-              Hold Layout
+              Keep Current Layout
             </button>
           </div>
         </div>
       )}
 
-      {/* Guided Tour Strip */}
+      {/* Guided Walkthrough Banner */}
       {activeTour && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-navy bg-navy text-white px-4 py-2.5">
-          <div className="flex flex-wrap items-baseline gap-2 text-xs">
-            <span className="font-mono-num text-[11px] font-semibold text-white/80">
-              {activeTour.title}
-            </span>
-            <span className="text-white/95">{activeTour.detail}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 text-white px-4 py-3 shadow-md">
+          <div className="space-y-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+              Guided Demo · {activeTour.title}
+            </p>
+            <p className="text-xs sm:text-sm text-slate-100">
+              {activeTour.detail}
+            </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {tourStep < tourSteps.length - 1 && (
               <button
                 onClick={onNextTourStep}
-                className="inline-flex items-center gap-1 border border-white bg-white px-2.5 py-1 font-mono-num text-[11px] font-semibold text-navy hover:bg-paper cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors"
               >
-                Next
+                Next Step
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             )}
             <button
               onClick={onStopTour}
-              className="inline-flex items-center gap-1 border border-white/40 px-2.5 py-1 font-mono-num text-[11px] text-white/90 hover:border-white cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400 hover:text-white cursor-pointer transition-colors"
             >
               <X className="h-3.5 w-3.5" />
-              Exit
+              Exit Demo
             </button>
           </div>
         </div>
