@@ -1444,7 +1444,7 @@ export default function App() {
               className={
                 !isStaticCompare && recipe.gridColumns === 1
                   ? 'grid grid-cols-1 gap-5 max-w-3xl mx-auto w-full'
-                  : 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'
+                  : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch grid-flow-dense'
               }
             >
               <AnimatePresence mode="popLayout">
@@ -1485,7 +1485,7 @@ export default function App() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.98 }}
                       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                      className={`${spanClass} rounded-xl border bg-white shadow-xs overflow-hidden flex flex-col ${
+                      className={`${spanClass} h-full rounded-xl border bg-white shadow-xs overflow-hidden flex flex-col ${
                         isCardProtected
                           ? 'border-amber-400 ring-2 ring-amber-200'
                           : isUrgentCard
