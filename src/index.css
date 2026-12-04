@@ -1,28 +1,64 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
-@theme {
-  --color-paper: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #eff3f8;
-  --color-navy: #0e2545;
-  --color-navy-deep: #08172e;
-  --color-ink: #0f172a;
-  --color-muted: #5a6a82;
-  --color-hairline: #d4dce8;
-  --color-alert: #c81e1e;
-  --color-warn: #c26d0c;
-  --color-ok: #15803d;
-}
-
-body {
-  margin: 0;
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: var(--color-paper);
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  body {
+    background-color: #e8e5df;
+    color: #161614;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 .font-mono-num {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* Matte warm-putty chassis with subtle micro-dot grid */
+.te-chassis-dots {
+  background-color: #e8e5df;
+  background-image: radial-gradient(#c6c1b6 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Recessed pitch-black OLED telemetry strip */
+.te-oled {
+  background-color: #0d0e10;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.85),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Tactile mechanical keycap feel */
+.te-key {
+  box-shadow: 0 1.5px 0 #b9b4a8;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.te-key:active {
+  transform: translateY(1px);
+  box-shadow: 0 0 0 #b9b4a8;
+}
+
+.te-key-orange {
+  box-shadow: 0 2px 0 #b83700;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+}
+
+.te-key-orange:active {
+  transform: translateY(1px);
+  box-shadow: 0 0 0 #b83700;
+}
+
+/* Subtle diagonal safety-orange hazard rule for active outages */
+.te-hazard-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #ff4d00,
+    #ff4d00 8px,
+    #141412 8px,
+    #141412 16px
+  );
 }

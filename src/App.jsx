@@ -70,53 +70,15 @@ const WIDGET_COMPONENTS = {
   support_queue: SupportQueueWidget,
 };
 
-const WIDGET_VISUALS = {
-  kpi_summary: {
-    topBorder: 'border-t-[3px] border-t-emerald-500',
-    dot: 'bg-emerald-500',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  },
-  gateway_health: {
-    topBorder: 'border-t-[3px] border-t-indigo-500',
-    dot: 'bg-indigo-500',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
-  },
-  channel_breakdown: {
-    topBorder: 'border-t-[3px] border-t-indigo-400',
-    dot: 'bg-indigo-400',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
-  },
-  settlement_batches: {
-    topBorder: 'border-t-[3px] border-t-teal-500',
-    dot: 'bg-teal-500',
-    badge: 'bg-teal-50 text-teal-700 border-teal-200/80',
-  },
-  impacted_merchants: {
-    topBorder: 'border-t-[3px] border-t-amber-500',
-    dot: 'bg-amber-500',
-    badge: 'bg-amber-50 text-amber-800 border-amber-200/80',
-  },
-  support_queue: {
-    topBorder: 'border-t-[3px] border-t-amber-400',
-    dot: 'bg-amber-400',
-    badge: 'bg-amber-50 text-amber-800 border-amber-200/80',
-  },
-  failed_txns: {
-    topBorder: 'border-t-[3px] border-t-rose-500',
-    dot: 'bg-rose-500',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200/80',
-  },
-  root_cause_logs: {
-    topBorder: 'border-t-[3px] border-t-rose-400',
-    dot: 'bg-rose-400',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200/80',
-  },
-};
-
-const DEFAULT_VISUAL = {
-  topBorder: 'border-t-[3px] border-t-slate-400',
-  dot: 'bg-slate-400',
-  badge: 'bg-slate-100 text-slate-600 border-slate-200',
+const WIDGET_CODES = {
+  kpi_summary: 'MOD-01',
+  failed_txns: 'MOD-02',
+  root_cause_logs: 'MOD-03',
+  gateway_health: 'MOD-04',
+  impacted_merchants: 'MOD-05',
+  settlement_batches: 'MOD-06',
+  channel_breakdown: 'MOD-07',
+  support_queue: 'MOD-08',
 };
 
 const PRESET_HINTS = {
@@ -141,7 +103,7 @@ const SPAN_CHOICES = [
   { span: 4, label: 'S' },
   { span: 6, label: 'M' },
   { span: 8, label: 'L' },
-  { span: 12, label: 'Full' },
+  { span: 12, label: 'FULL' },
 ];
 
 const INITIAL_LIVE_STATE = {
@@ -575,7 +537,7 @@ export default function App() {
       isPinned: false,
       isDismissed: false,
       lockedSpan: null,
-      reason: 'Standard static dashboard',
+      reason: 'Static fixed grid',
     }));
   }, [isStaticCompare, recipe.widgets]);
 
@@ -1006,54 +968,72 @@ export default function App() {
     (isFocusMood ? 1 : 0) +
     (!antiThrashEnabled ? 1 : 0);
 
+  const zScoreDisplay =
+    typeof telemetry.zScore === 'number'
+      ? `${telemetry.zScore >= 0 ? '+' : ''}${telemetry.zScore.toFixed(1)}σ`
+      : telemetry.isAnomaly
+        ? '+2.8σ'
+        : '+0.4σ';
+
   function renderSidebarContent(isMobileDrawer = false) {
     return (
-      <div className="flex flex-col h-full justify-between gap-4 p-4 text-slate-800">
+      <div className="flex flex-col h-full justify-between gap-4 p-3.5 text-[#161614]">
         <div className="space-y-4">
-          {/* Plain-English Product Explainer */}
-          <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3 space-y-1.5">
+          {/* 01 // Plain-English Spec Plate */}
+          <div className="rounded-lg border border-[#C8C3B7] bg-[#FAF9F6] p-3 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-950">
-                <HelpCircle className="h-3.5 w-3.5 text-indigo-600" />
-                What is WebMorph?
+              <span className="font-mono-num inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#161614]">
+                <HelpCircle className="h-3.5 w-3.5 text-[#FF4D00]" />
+                01 // WHAT IS WEBMORPH
               </span>
               {isMobileDrawer && (
                 <button
                   onClick={() => setMobileSidebarOpen(false)}
-                  className="rounded-md p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+                  className="rounded p-1 text-[#6A675E] hover:bg-[#E8E5DF] hover:text-[#161614] cursor-pointer"
                   aria-label="Close guide sidebar"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
-            <p className="text-[11.5px] leading-relaxed text-slate-600">
-              A <strong>self-adapting FinTech dashboard</strong>. Pick a task or simulate a bank outage—cards automatically resize, rise to the top, and hide clutter while locking steady under your cursor.
+            <p className="text-[11px] leading-relaxed text-[#524F47]">
+              A <strong>self-adapting FinTech instrument</strong>. Pick a task or trigger a bank spike—modules resize, rank, and clear clutter while locking steady under your cursor.
             </p>
           </div>
 
-          {/* Workspace Modes */}
+          {/* 02 // Workspace Mode Selectors */}
           <div className="space-y-1.5">
-            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Workspace Modes
+            <p className="px-1 font-mono-num text-[9.5px] font-semibold uppercase tracking-widest text-[#767267]">
+              02 // WORKSPACE MODES
             </p>
-            <nav className="space-y-1">
+            <nav className="space-y-1.5">
               {PRESET_INTENTS.map((preset) => {
                 const isActive = !isStaticCompare && recipe.intentId === preset.id;
                 return (
                   <button
                     key={preset.id}
                     onClick={() => handlePresetSelect(preset.id)}
-                    className={`w-full text-left rounded-xl px-3 py-2 transition-colors cursor-pointer border ${
+                    className={`w-full text-left rounded-lg px-2.5 py-2 cursor-pointer border transition-colors ${
                       isActive
-                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                        : 'border-transparent hover:border-slate-200 hover:bg-slate-50 text-slate-700'
+                        ? 'border-[#161614] bg-[#161614] text-[#FAF9F6] shadow-[0_1.5px_0_#000]'
+                        : 'te-key border-[#CFCAC0] bg-[#FAF9F6] text-[#161614] hover:border-[#8D887C]'
                     }`}
                   >
-                    <div className="text-xs font-semibold">{preset.label}</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-tight">
+                        {preset.label}
+                      </span>
+                      <span
+                        className={`h-2 w-2 rounded-full shrink-0 ${
+                          isActive
+                            ? 'bg-[#FF4D00] shadow-[0_0_6px_#FF4D00]'
+                            : 'bg-[#D2CDC2]'
+                        }`}
+                      />
+                    </div>
                     <div
                       className={`text-[10px] mt-0.5 ${
-                        isActive ? 'text-indigo-100' : 'text-slate-400'
+                        isActive ? 'text-[#B8B4AA]' : 'text-[#736F65]'
                       }`}
                     >
                       {PRESET_HINTS[preset.id] || 'Dynamic priority view'}
@@ -1064,23 +1044,23 @@ export default function App() {
             </nav>
           </div>
 
-          {/* 1-Click Live Experiments */}
+          {/* 03 // Hardware Test Switches */}
           <div className="space-y-1.5">
-            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Test Adaptive Engine
+            <p className="px-1 font-mono-num text-[9.5px] font-semibold uppercase tracking-widest text-[#767267]">
+              03 // TEST SWITCHES
             </p>
             <div className="space-y-1.5">
               <button
                 onClick={handleToggleLiveSpike}
-                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                className={`te-key-orange w-full flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs font-semibold cursor-pointer ${
                   spikeInjected || liveSpike
-                    ? 'border-rose-600 bg-rose-600 text-white'
-                    : 'border-rose-200 bg-rose-50/80 text-rose-800 hover:bg-rose-100'
+                    ? 'border-[#B83700] bg-[#FF4D00] text-white'
+                    : 'border-[#FF4D00] bg-[#FFF4EF] text-[#C73C00] hover:bg-[#FF4D00] hover:text-white'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Zap className="h-3.5 w-3.5" />
-                  {spikeInjected || liveSpike ? 'Fix Bank Outage' : 'Simulate Bank Outage'}
+                  {spikeInjected || liveSpike ? 'Clear Outage' : 'Simulate Outage'}
                 </span>
                 <ArrowRight className="h-3 w-3" />
               </button>
@@ -1090,17 +1070,23 @@ export default function App() {
                   setShowXray((x) => !x);
                   setMobileSidebarOpen(false);
                 }}
-                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                className={`te-key w-full flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer ${
                   showXray
-                    ? 'border-slate-900 bg-slate-900 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-[#161614] bg-[#161614] text-[#FAF9F6]'
+                    : 'border-[#CFCAC0] bg-[#FAF9F6] text-[#161614] hover:border-[#8D887C]'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <ScanSearch className="h-3.5 w-3.5 text-indigo-600" />
-                  Show Score Math (X-Ray)
+                  <ScanSearch className="h-3.5 w-3.5" />
+                  Score Math (X-Ray)
                 </span>
-                <span className="font-mono-num text-[10px]">
+                <span
+                  className={`font-mono-num text-[9.5px] font-bold px-1.5 py-0.25 rounded ${
+                    showXray
+                      ? 'bg-[#FF4D00] text-white'
+                      : 'bg-[#E8E5DF] text-[#5C584F]'
+                  }`}
+                >
                   {showXray ? 'ON' : 'OFF'}
                 </span>
               </button>
@@ -1110,17 +1096,23 @@ export default function App() {
                   setIsStaticCompare((s) => !s);
                   setMobileSidebarOpen(false);
                 }}
-                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                className={`te-key w-full flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer ${
                   isStaticCompare
-                    ? 'border-amber-500 bg-amber-500 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-[#161614] bg-[#161614] text-[#FAF9F6]'
+                    : 'border-[#CFCAC0] bg-[#FAF9F6] text-[#161614] hover:border-[#8D887C]'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <Columns2 className="h-3.5 w-3.5 text-amber-600" />
-                  Compare vs. Static UI
+                  <Columns2 className="h-3.5 w-3.5" />
+                  Compare Static UI
                 </span>
-                <span className="font-mono-num text-[10px]">
+                <span
+                  className={`font-mono-num text-[9.5px] font-bold px-1.5 py-0.25 rounded ${
+                    isStaticCompare
+                      ? 'bg-[#FF4D00] text-white'
+                      : 'bg-[#E8E5DF] text-[#5C584F]'
+                  }`}
+                >
                   {isStaticCompare ? 'ON' : 'OFF'}
                 </span>
               </button>
@@ -1128,23 +1120,23 @@ export default function App() {
           </div>
         </div>
 
-        {/* Bottom Live Engine Status */}
-        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 space-y-1 text-[11px]">
-          <div className="flex items-center justify-between font-semibold text-slate-800">
-            <span className="inline-flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-emerald-600" />
-              Active Layout State
+        {/* Bottom Recessed Status Readout */}
+        <div className="te-oled rounded-lg p-3 space-y-1 text-[#EAE6DC]">
+          <div className="flex items-center justify-between font-mono-num text-[10px]">
+            <span className="inline-flex items-center gap-1.5 uppercase tracking-wider text-[#A09C91]">
+              <Layers className="h-3 w-3 text-[#FF4D00]" />
+              SOLVER STATE
             </span>
-            <span className="font-mono-num text-[10px] font-bold text-emerald-700">
-              {isStaticCompare ? '8/8' : `${recipe.visibleCount}/8`}
+            <span className="font-bold text-[#34D399]">
+              {isStaticCompare ? '8/8 FIXED' : `${recipe.visibleCount}/8 LIVE`}
             </span>
           </div>
-          <p className="text-[10.5px] text-slate-600 leading-snug">
+          <p className="font-mono-num text-[10px] text-[#C6C2B8] leading-snug">
             {isStaticCompare
-              ? 'Static mode: all 8 widgets forced into fixed equal boxes.'
+              ? 'STATIC: ALL 8 MODULES LOCKED EQUAL.'
               : isAlertMood
-                ? 'Outage Recovery: failed UPI & gateway logs promoted to top.'
-                : `${recipe.intentLabel} · ${recipe.hiddenCount} low-priority cards tucked away.`}
+                ? 'OUTAGE: UPI QUEUE + LOGS PROMOTED.'
+                : `${recipe.intentLabel.toUpperCase()} · ${recipe.hiddenCount} TUCKED.`}
           </p>
         </div>
       </div>
@@ -1152,18 +1144,14 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#eef2f6] text-slate-900 flex flex-col">
-      {/* Dynamic Header */}
-      <header
-        className={`sticky top-0 z-30 border-b backdrop-blur-sm transition-colors duration-300 ${
-          isAlertMood
-            ? 'border-red-800 bg-red-950/95 text-white shadow-xs'
-            : 'border-slate-200/90 bg-white/95 text-slate-900 shadow-xs'
-        }`}
-      >
+    <div className="min-h-screen te-chassis-dots text-[#161614] flex flex-col">
+      {/* Hardware Deck Header */}
+      <header className="sticky top-0 z-30 border-b border-[#C2BDB1] bg-[#E2DFD8]/95 backdrop-blur-sm">
+        {isAlertMood && <div className="h-1.5 w-full te-hazard-stripe" />}
+
         <div className="w-full mx-auto px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            {/* Sidebar Toggle (Desktop & Mobile) */}
+            {/* Sidebar Toggle */}
             <button
               onClick={() => {
                 if (window.innerWidth >= 1024) {
@@ -1172,60 +1160,63 @@ export default function App() {
                   setMobileSidebarOpen((s) => !s);
                 }
               }}
-              title="Toggle Navigation & Guide Sidebar"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                isAlertMood
-                  ? 'border-red-700 bg-red-900 text-white hover:bg-red-800'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-              }`}
+              title="Toggle Hardware Console Sidebar"
+              className="te-key inline-flex items-center gap-1.5 rounded-lg border border-[#C6C1B5] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-medium text-[#161614] hover:border-[#8D887C] cursor-pointer"
             >
               <PanelLeft className="h-3.5 w-3.5" />
               <span className="lg:hidden">Guide</span>
             </button>
 
-            <div
-              className={`h-7 w-7 rounded-lg flex items-center justify-center font-mono-num text-[11px] font-extrabold shadow-2xs ${
-                isAlertMood ? 'bg-red-600 text-white' : 'bg-indigo-600 text-white'
-              }`}
-            >
-              WM
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold tracking-tight">WebMorph Ops</h1>
-                {(isStaticCompare || isAlertMood || isFocusMood) && (
-                  <span
-                    className={`rounded-full px-2 py-0.25 text-[10px] font-semibold ${
-                      isStaticCompare
-                        ? 'bg-amber-100 text-amber-900'
-                        : isAlertMood
-                          ? 'bg-red-600 text-white animate-pulse'
-                          : 'bg-indigo-600 text-white'
-                    }`}
-                  >
-                    {isStaticCompare
-                      ? 'Static'
-                      : isAlertMood
-                        ? 'Incident View'
-                        : 'Calm'}
-                  </span>
-                )}
+            <div className="flex items-center gap-2.5">
+              <div
+                className={`h-8 w-8 rounded-lg flex items-center justify-center font-mono-num text-[11px] font-bold border ${
+                  isAlertMood
+                    ? 'border-[#B83700] bg-[#FF4D00] text-white'
+                    : 'border-[#161614] bg-[#161614] text-[#FAF9F6]'
+                }`}
+              >
+                WM
               </div>
-              <p className={`text-[10px] ${isAlertMood ? 'text-red-200' : 'text-slate-500'}`}>
-                Self-Adapting FinTech Payment Operations Dashboard
-              </p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-sm font-bold tracking-tight text-[#161614]">
+                    WebMorph Ops
+                  </h1>
+                  <span className="hidden sm:inline-block font-mono-num rounded border border-[#C6C1B5] bg-[#EFECE6] px-1.5 py-0.25 text-[9.5px] font-semibold text-[#57544C]">
+                    OP-01
+                  </span>
+                  {(isStaticCompare || isAlertMood || isFocusMood) && (
+                    <span
+                      className={`font-mono-num rounded px-1.5 py-0.25 text-[9.5px] font-bold uppercase ${
+                        isStaticCompare
+                          ? 'bg-[#161614] text-[#FAF9F6]'
+                          : isAlertMood
+                            ? 'bg-[#FF4D00] text-white animate-pulse'
+                            : 'bg-[#2C2A26] text-[#FAF9F6]'
+                      }`}
+                    >
+                      {isStaticCompare
+                        ? 'STATIC'
+                        : isAlertMood
+                          ? 'INCIDENT'
+                          : 'CALM'}
+                    </span>
+                  )}
+                </div>
+                <p className="font-mono-num text-[9.5px] uppercase tracking-wider text-[#6A665C]">
+                  Adaptive FinTech Payment Instrument
+                </p>
+              </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               onClick={handleToggleTour}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+              className={`te-key inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
                 tourStep !== null
-                  ? 'bg-emerald-600 text-white'
-                  : isAlertMood
-                    ? 'bg-white text-red-950 hover:bg-red-50'
-                    : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-2xs'
+                  ? 'border-[#161614] bg-[#161614] text-[#34D399]'
+                  : 'border-[#161614] bg-[#161614] text-[#FAF9F6] hover:bg-[#2A2926]'
               }`}
             >
               {tourStep !== null ? (
@@ -1243,12 +1234,10 @@ export default function App() {
 
             <button
               onClick={handleToggleLiveSpike}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`te-key-orange inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
                 spikeInjected || liveSpike
-                  ? 'border-rose-500 bg-rose-600 text-white hover:bg-rose-700'
-                  : isAlertMood
-                    ? 'border-red-700 bg-red-900 text-white hover:bg-red-850'
-                    : 'border-rose-200 bg-rose-50/70 text-rose-800 hover:bg-rose-100'
+                  ? 'border-[#B83700] bg-[#FF4D00] text-white'
+                  : 'border-[#FF4D00] bg-[#FF4D00] text-white hover:bg-[#E64500]'
               }`}
             >
               <Zap className="h-3 w-3" />
@@ -1257,12 +1246,10 @@ export default function App() {
 
             <button
               onClick={() => setIsStaticCompare((s) => !s)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`te-key inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                 isStaticCompare
-                  ? 'border-amber-500 bg-amber-500 text-white'
-                  : isAlertMood
-                    ? 'border-red-700 bg-red-900 text-white hover:bg-red-850'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-[#161614] bg-[#161614] text-[#FAF9F6]'
+                  : 'border-[#C6C1B5] bg-[#FAF9F6] text-[#161614] hover:border-[#8D887C]'
               }`}
             >
               <Columns2 className="h-3 w-3" />
@@ -1271,14 +1258,10 @@ export default function App() {
 
             <button
               onClick={() => setShowInspector((s) => !s)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`te-key inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                 showInspector
-                  ? isAlertMood
-                    ? 'border-white bg-white text-red-950'
-                    : 'border-indigo-600 bg-indigo-50 text-indigo-900'
-                  : isAlertMood
-                    ? 'border-red-700 bg-red-900 text-white hover:bg-red-850'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-[#161614] bg-[#161614] text-[#FAF9F6]'
+                  : 'border-[#C6C1B5] bg-[#FAF9F6] text-[#161614] hover:border-[#8D887C]'
               }`}
             >
               <SlidersHorizontal className="h-3 w-3" />
@@ -1289,65 +1272,63 @@ export default function App() {
             <div className="relative" ref={controlsMenuRef}>
               <button
                 onClick={() => setControlsOpen((o) => !o)}
-                className={`inline-flex items-center gap-0.5 rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                className={`te-key inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                   controlsOpen || activeOverridesCount > 0 || hasQueuedMorph
-                    ? isAlertMood
-                      ? 'border-white bg-white text-red-950'
-                      : 'border-indigo-600 bg-indigo-50 text-indigo-900'
-                    : isAlertMood
-                      ? 'border-red-700 bg-red-900 text-white hover:bg-red-850'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-[#161614] bg-[#161614] text-[#FAF9F6]'
+                    : 'border-[#C6C1B5] bg-[#FAF9F6] text-[#161614] hover:border-[#8D887C]'
                 }`}
               >
                 <span>More</span>
                 {activeOverridesCount > 0 && (
-                  <span className="font-mono-num text-[9px] font-bold">({activeOverridesCount})</span>
+                  <span className="font-mono-num text-[9px] font-bold text-[#FF4D00]">
+                    ({activeOverridesCount})
+                  </span>
                 )}
                 <ChevronDown className="h-3 w-3" />
               </button>
 
               {controlsOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white text-slate-800 shadow-md z-40 divide-y divide-slate-100 overflow-hidden">
-                  <div className="p-1 space-y-0.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="absolute right-0 mt-2 w-56 rounded-lg border border-[#B8B3A7] bg-[#FAF9F6] text-[#161614] shadow-md z-40 divide-y divide-[#E5E1D8] overflow-hidden">
+                  <div className="p-1 space-y-0.5">
                     <button
                       onClick={() => setShowXray((x) => !x)}
-                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11.5px] hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between rounded-md px-2.5 py-1.5 text-[11.5px] hover:bg-[#EFECE6] cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <ScanSearch className="h-3.5 w-3.5 text-indigo-600" />
+                        <ScanSearch className="h-3.5 w-3.5 text-[#5C584F]" />
                         Show Score Math (X-Ray)
                       </span>
-                      <span className="font-mono-num text-[9px] font-semibold text-slate-900">
+                      <span className="font-mono-num text-[9px] font-bold text-[#161614]">
                         {showXray ? 'ON' : 'OFF'}
                       </span>
                     </button>
 
                     <button
                       onClick={() => setAntiThrashEnabled((a) => !a)}
-                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11.5px] hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between rounded-md px-2.5 py-1.5 text-[11.5px] hover:bg-[#EFECE6] cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
                         {hasQueuedMorph ? (
-                          <ShieldAlert className="h-3.5 w-3.5 text-amber-600 animate-bounce" />
+                          <ShieldAlert className="h-3.5 w-3.5 text-[#FF4D00] animate-bounce" />
                         ) : (
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-[#5C584F]" />
                         )}
                         Cursor Focus Lock
                       </span>
-                      <span className="font-mono-num text-[9px] font-semibold text-slate-900">
+                      <span className="font-mono-num text-[9px] font-bold text-[#161614]">
                         {antiThrashEnabled ? 'ON' : 'OFF'}
                       </span>
                     </button>
 
                     <button
                       onClick={handleToggleFocus}
-                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11.5px] hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between rounded-md px-2.5 py-1.5 text-[11.5px] hover:bg-[#EFECE6] cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Eye className="h-3.5 w-3.5 text-slate-500" />
+                        <Eye className="h-3.5 w-3.5 text-[#5C584F]" />
                         Calm Reading Mode
                       </span>
-                      <span className="font-mono-num text-[9px] font-semibold text-slate-900">
+                      <span className="font-mono-num text-[9px] font-bold text-[#161614]">
                         {isFocusMood ? 'ON' : 'OFF'}
                       </span>
                     </button>
@@ -1358,13 +1339,13 @@ export default function App() {
                         setIsStaticCompare(false);
                         setUrgencyMode((u) => (u === 'critical' ? 'auto' : 'critical'));
                       }}
-                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11.5px] hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between rounded-md px-2.5 py-1.5 text-[11.5px] hover:bg-[#EFECE6] cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                        <AlertTriangle className="h-3.5 w-3.5 text-[#FF4D00]" />
                         Alert Sensitivity
                       </span>
-                      <span className="font-mono-num text-[9px] font-semibold text-slate-900">
+                      <span className="font-mono-num text-[9px] font-bold text-[#161614]">
                         {urgencyMode === 'critical' ? 'HIGH' : 'AUTO'}
                       </span>
                     </button>
@@ -1373,13 +1354,13 @@ export default function App() {
                   <div className="p-1 space-y-0.5">
                     <button
                       onClick={handleCopyShareUrl}
-                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11.5px] hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between rounded-md px-2.5 py-1.5 text-[11.5px] hover:bg-[#EFECE6] cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
                         {copiedUrl ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          <Check className="h-3.5 w-3.5 text-emerald-700" />
                         ) : (
-                          <Share2 className="h-3.5 w-3.5 text-slate-500" />
+                          <Share2 className="h-3.5 w-3.5 text-[#5C584F]" />
                         )}
                         {copiedUrl ? 'Link Copied' : 'Copy State Link'}
                       </span>
@@ -1387,7 +1368,7 @@ export default function App() {
 
                     <button
                       onClick={handleResetSession}
-                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11.5px] text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      className="w-full flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[11.5px] text-[#C73C00] hover:bg-[#FFF0EA] cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       Reset Workspace
@@ -1399,25 +1380,85 @@ export default function App() {
           </div>
         </div>
 
-        {/* Failover Alert Ribbon */}
-        {isAlertMood && (
-          <div className="border-t border-red-800 bg-red-600 px-4 sm:px-6 py-1.5 text-xs text-white">
-            <div className="w-full mx-auto px-2 lg:px-4 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                <strong>Bank Outage:</strong> Latency spiked to <strong className="font-mono-num">{telemetry.latencyMs} ms</strong> — Failed Payment & Gateway health cards prioritized below.
+        {/* Recessed Pitch-Black OLED Telemetry Display Strip */}
+        <div className="border-t border-[#C6C1B5] bg-[#DAD6CE] px-4 lg:px-6 py-2">
+          <div className="te-oled rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 font-mono-num text-[11px] text-[#F2EFE9]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isAlertMood || telemetry.isAnomaly
+                      ? 'bg-[#FF4D00] shadow-[0_0_8px_#FF4D00] animate-pulse'
+                      : streamRunning
+                        ? 'bg-[#34D399] shadow-[0_0_6px_#34D399]'
+                        : 'bg-[#7A776E]'
+                  }`}
+                />
+                <span className="text-[#9E9A8F]">HDFC_UPI</span>
+                <span
+                  className={
+                    isAlertMood || telemetry.isAnomaly
+                      ? 'text-[#FF4D00] font-bold'
+                      : 'text-white font-bold'
+                  }
+                >
+                  {telemetry.latencyMs}ms
+                </span>
               </span>
-              <span className="font-semibold text-[10px]">
-                {liveState.reroutedToAxis ? 'Rerouted to Axis Backup' : 'Failover Ready'}
+
+              <span className="text-[#525049] hidden sm:inline">|</span>
+
+              <span className="text-[#9E9A8F]">
+                Z-SCORE{' '}
+                <strong
+                  className={
+                    isAlertMood || telemetry.isAnomaly
+                      ? 'text-[#FF4D00]'
+                      : 'text-[#EAE6DC]'
+                  }
+                >
+                  {zScoreDisplay}
+                </strong>
               </span>
+
+              <span className="text-[#525049] hidden md:inline">|</span>
+
+              <span className="text-[#9E9A8F] hidden md:inline">
+                RAIL{' '}
+                <strong className="text-[#EAE6DC]">
+                  {liveState.reroutedToAxis ? 'AXIS_BACKUP' : 'HDFC_PRIMARY'}
+                </strong>
+              </span>
+
+              {preMorphSeconds !== null && (
+                <span className="rounded bg-[#FF4D00] px-2 py-0.5 text-[10px] font-bold text-white animate-pulse">
+                  AUTO-MORPH IN {preMorphSeconds}s
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] text-[#9E9A8F] hidden sm:inline">
+                GRID:{' '}
+                <strong className="text-white">
+                  {isStaticCompare ? 'STATIC 8/8' : `ADAPTIVE ${recipe.visibleCount}/8`}
+                </strong>
+              </span>
+              <button
+                onClick={() => setStreamRunning((r) => !r)}
+                className="rounded border border-[#34363B] bg-[#181A1E] px-2 py-0.5 text-[10px] font-semibold text-[#EAE6DC] hover:border-[#FF4D00] hover:text-white cursor-pointer transition-colors"
+              >
+                {streamRunning ? '2s TICK: LIVE' : '2s TICK: PAUSED'}
+              </button>
             </div>
           </div>
-        )}
+        </div>
       </header>
 
       {/* Mobile Slide-Over Guide & Navigation Drawer */}
       {mobileSidebarOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex bg-slate-900/40 backdrop-blur-[1px]">
-          <aside className="w-72 max-w-[85vw] bg-white h-full shadow-xl border-r border-slate-200 overflow-y-auto">
+        <div className="lg:hidden fixed inset-0 z-50 flex bg-black/45 backdrop-blur-[1px]">
+          <aside className="w-72 max-w-[85vw] bg-[#EFECE6] h-full shadow-xl border-r border-[#C6C1B5] overflow-y-auto">
             {renderSidebarContent(true)}
           </aside>
           <div
@@ -1429,12 +1470,12 @@ export default function App() {
 
       {/* Mobile / Tablet Slide-Over Engine View Drawer */}
       {showInspector && (
-        <div className="xl:hidden fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]">
+        <div className="xl:hidden fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[1px]">
           <div
             className="flex-1"
             onClick={() => setShowInspector(false)}
           />
-          <div className="w-85 max-w-[92vw] bg-slate-50 h-full shadow-xl border-l border-slate-200 overflow-y-auto p-3.5">
+          <div className="w-85 max-w-[92vw] bg-[#EFECE6] h-full shadow-xl border-l border-[#C6C1B5] overflow-y-auto p-3.5">
             <MorphInspector
               recipe={recipe}
               engineWeights={engineWeights}
@@ -1457,37 +1498,37 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Shell: Left Navigation Sidebar + Adaptive Workspace */}
+      {/* Main Hardware Shell */}
       <div className="flex-1 flex w-full">
         {desktopSidebarOpen && (
-          <aside className="hidden lg:block w-64 shrink-0 border-r border-slate-200/90 bg-white/95">
-            <div className="sticky top-12 h-[calc(100vh-3rem)] overflow-y-auto">
+          <aside className="hidden lg:block w-64 shrink-0 border-r border-[#C6C1B5] bg-[#EFECE6]/95">
+            <div className="sticky top-[102px] h-[calc(100vh-102px)] overflow-y-auto">
               {renderSidebarContent(false)}
             </div>
           </aside>
         )}
 
-        {/* Grid Layout Canvas */}
+        {/* Workspace Canvas */}
         <main className="min-w-0 flex-1 px-4 sm:px-6 lg:px-7 py-4 flex flex-col justify-start">
-          {/* Onboarding Guide Widget */}
+          {/* Onboarding Spec Strip */}
           {showQuickGuide && !isStaticCompare && (
-            <div className="mb-4 rounded-xl border border-indigo-200/80 bg-white p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="mb-4 rounded-lg border border-[#C6C1B5] bg-[#FAF9F6] p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                  <h2 className="text-xs font-semibold text-slate-900">
+                  <Sparkles className="h-3.5 w-3.5 text-[#FF4D00] shrink-0" />
+                  <h2 className="text-xs font-semibold text-[#161614]">
                     How to test WebMorph: pick task presets below or type a custom scenario.
                   </h2>
                 </div>
-                <p className="text-[11px] text-slate-500 leading-normal">
-                  This operations portal is adaptive—it filters, sizes, and packs UI widgets dynamically according to what requires immediate resolution.
+                <p className="text-[11px] text-[#646057] leading-normal">
+                  This operations console reshapes live—filtering, sizing, and packing modules around your active task and bank latency anomalies.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() => handleQueryChange('Why are HDFC UPI payments failing?')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-medium text-indigo-900 hover:border-indigo-600 hover:bg-indigo-600 hover:text-white transition-colors cursor-pointer"
+                  className="te-key inline-flex items-center gap-1 rounded-lg border border-[#C6C1B5] bg-[#EFECE6] px-2.5 py-1 text-[11px] font-medium text-[#161614] hover:border-[#161614] hover:bg-[#161614] hover:text-white cursor-pointer"
                 >
                   Fix failing UPI
                   <ArrowRight className="h-3 w-3" />
@@ -1495,7 +1536,7 @@ export default function App() {
 
                 <button
                   onClick={() => handlePresetSelect('settlements')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 py-1 text-[11px] font-medium text-teal-900 hover:border-teal-600 hover:bg-teal-600 hover:text-white transition-colors cursor-pointer"
+                  className="te-key inline-flex items-center gap-1 rounded-lg border border-[#C6C1B5] bg-[#EFECE6] px-2.5 py-1 text-[11px] font-medium text-[#161614] hover:border-[#161614] hover:bg-[#161614] hover:text-white cursor-pointer"
                 >
                   Approve payouts
                   <ArrowRight className="h-3 w-3" />
@@ -1503,7 +1544,7 @@ export default function App() {
 
                 <button
                   onClick={handleToggleLiveSpike}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-1 text-[11px] font-medium text-rose-800 hover:border-rose-600 hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
+                  className="te-key-orange inline-flex items-center gap-1 rounded-lg border border-[#FF4D00] bg-[#FF4D00] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#E64500] cursor-pointer"
                 >
                   Trigger Bank Spike
                   <ArrowRight className="h-3 w-3" />
@@ -1511,7 +1552,7 @@ export default function App() {
 
                 <button
                   onClick={() => setShowQuickGuide(false)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                  className="rounded-md p-1 text-[#7D796F] hover:bg-[#E8E5DF] hover:text-[#161614] cursor-pointer"
                   aria-label="Dismiss guide"
                   title="Dismiss Walkthrough Helper"
                 >
@@ -1521,22 +1562,22 @@ export default function App() {
             </div>
           )}
 
-          {/* Input Bar Card */}
-          <section className="mb-4 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs space-y-2.5">
+          {/* Command Deck Input Bar */}
+          <section className="mb-4 rounded-lg border border-[#C6C1B5] bg-[#FAF9F6] p-3.5 space-y-2.5">
             <div className="flex flex-col md:flex-row md:items-center gap-2.5">
               <div className="relative flex-1 flex items-center">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-indigo-500 font-bold" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5C584F]" />
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => handleQueryChange(e.target.value)}
-                  placeholder="Ask WebMorph to configure your workspace (e.g., 'failing transactions', 'disputed payout', 'complaints')..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50/80 pl-8.5 pr-14 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none transition-colors"
+                  placeholder="Command WebMorph (e.g., 'failing UPI transactions', 'disputed payout', 'merchant complaints')..."
+                  className="w-full rounded-lg border border-[#CFCAC0] bg-[#F2EFE9] pl-8.5 pr-14 py-1.5 text-xs text-[#161614] placeholder:text-[#868176] focus:border-[#161614] focus:bg-white focus:outline-none transition-colors"
                 />
                 {query && (
                   <button
                     onClick={() => handleQueryChange('')}
-                    className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-9 top-1/2 -translate-y-1/2 text-[#767267] hover:text-[#161614] cursor-pointer"
                     aria-label="Clear search box"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1545,10 +1586,10 @@ export default function App() {
                 <button
                   onClick={handleVoiceIntent}
                   title={isListening ? 'Stop mic input' : 'Speak intent query'}
-                  className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md border p-1 cursor-pointer transition-colors ${
+                  className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded border p-1 cursor-pointer transition-colors ${
                     isListening
-                      ? 'border-rose-500 bg-rose-600 text-white animate-pulse'
-                      : 'border-slate-200 bg-white text-slate-500 hover:border-indigo-400 hover:text-indigo-700'
+                      ? 'border-[#B83700] bg-[#FF4D00] text-white animate-pulse'
+                      : 'border-[#CFCAC0] bg-[#FAF9F6] text-[#5C584F] hover:border-[#161614] hover:text-[#161614]'
                   }`}
                   aria-label="Toggle voice query input"
                 >
@@ -1560,12 +1601,12 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="text-[10.5px] text-slate-500 font-mono-num md:pl-2 shrink-0">
+              <div className="text-[10.5px] text-[#646057] font-mono-num md:pl-2 shrink-0">
                 {isStaticCompare ? (
-                  <span>all 8 module tiles loaded</span>
+                  <span>ALL 8 MODULES FIXED</span>
                 ) : (
                   <span>
-                    showing <strong className="text-slate-800">{recipe.visibleCount} of 8</strong> cards · {recipe.hiddenCount} tucked
+                    ACTIVE <strong className="text-[#161614]">{recipe.visibleCount}/8</strong> · {recipe.hiddenCount} HIDDEN
                   </span>
                 )}
               </div>
@@ -1579,28 +1620,33 @@ export default function App() {
                     <button
                       key={preset.id}
                       onClick={() => handlePresetSelect(preset.id)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                      className={`rounded-full px-3 py-1 text-[11px] font-medium cursor-pointer border transition-colors ${
                         isActive
-                          ? 'bg-indigo-600 text-white font-semibold shadow-2xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
+                          ? 'border-[#161614] bg-[#161614] text-[#FAF9F6] font-semibold'
+                          : 'border-[#CFCAC0] bg-[#EFECE6] text-[#4A473F] hover:border-[#8D887C] hover:text-[#161614]'
                       }`}
                     >
-                      {preset.label}
+                      <span className="inline-flex items-center gap-1.5">
+                        {isActive && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D00]" />
+                        )}
+                        {preset.label}
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
               {lastFeedback && !isStaticCompare && (
-                <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                  <CheckCircle2 className="h-3 w-3 shrink-0" />
+                <div className="flex items-center gap-1 font-mono-num text-[10.5px] font-medium text-[#161614]">
+                  <CheckCircle2 className="h-3 w-3 shrink-0 text-[#FF4D00]" />
                   <span>{lastFeedback}</span>
                 </div>
               )}
             </div>
           </section>
 
-          {/* Global Alert Strip */}
+          {/* Existing Telemetry / Tour / Pre-Morph Action Strip */}
           <TelemetryBar
             telemetry={telemetry}
             streamRunning={streamRunning}
@@ -1632,28 +1678,28 @@ export default function App() {
 
           {/* Comparison Strip Notice */}
           {isStaticCompare && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#161614] bg-[#161614] px-4 py-2.5 text-xs text-[#FAF9F6]">
               <span>
-                <strong>Unconstrained Static Grid</strong> · Grid optimization disabled. Compare the clutter, then restore WebMorph.
+                <strong className="text-[#FF4D00] font-mono-num">STATIC MODE</strong> · Adaptive packing disabled. Compare all 8 fixed boxes, then switch back.
               </span>
               <button
                 onClick={() => setIsStaticCompare(false)}
-                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                className="rounded-md bg-[#FF4D00] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#E64500] cursor-pointer"
               >
                 Restore Adaptive UI
               </button>
             </div>
           )}
 
-          {/* Anti-Thrash warning info */}
+          {/* Anti-Thrash Focus Lock Banner */}
           {hasQueuedMorph && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#FF4D00] bg-[#FFF4EF] px-4 py-2 text-xs text-[#161614]">
               <div className="flex flex-wrap items-center gap-1.5">
-                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600 animate-pulse" />
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#FF4D00] animate-pulse" />
                 <span>
-                  <strong>Layout updates held:</strong> A live re-ranking wants to change sizes. Release cursor from <strong>{getWidgetTitle(activeLockWidgetId)}</strong> to apply.
+                  <strong>Focus Lock Active:</strong> Layout shift queued until cursor leaves <strong>{getWidgetTitle(activeLockWidgetId)}</strong>.
                   {queuedDiffs.length > 0 && (
-                    <span className="font-mono-num text-[11px] text-amber-800">
+                    <span className="font-mono-num text-[11px] text-[#7A3516]">
                       {' '}
                       ({queuedDiffs.join(' · ')})
                     </span>
@@ -1662,7 +1708,7 @@ export default function App() {
               </div>
               <button
                 onClick={flushQueuedMorphNow}
-                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 cursor-pointer transition-colors"
+                className="rounded-md bg-[#161614] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#2C2A26] cursor-pointer"
               >
                 Apply now
               </button>
@@ -1674,7 +1720,7 @@ export default function App() {
               showInspector ? 'xl:grid-cols-[1fr_310px]' : ''
             }`}
           >
-            {/* Main Module Layout wrapper */}
+            {/* Adaptive 12-Column Module Grid */}
             <LayoutGroup>
               <div
                 className={
@@ -1688,12 +1734,13 @@ export default function App() {
                     const WidgetComponent = WIDGET_COMPONENTS[widget.id];
                     if (!WidgetComponent) return null;
 
-                    const visual = WIDGET_VISUALS[widget.id] || DEFAULT_VISUAL;
-
                     const spanClass =
                       !isStaticCompare && recipe.gridColumns === 1
                         ? 'col-span-1'
                         : COL_SPAN_CLASSES[widget.colSpan] || 'lg:col-span-6';
+
+                    const isPriorityCard =
+                      !isStaticCompare && widget.state === 'expanded';
 
                     const isUrgentCard =
                       isAlertMood &&
@@ -1704,6 +1751,7 @@ export default function App() {
                       hasQueuedMorph && activeLockWidgetId === widget.id;
 
                     const b = widget.scoreBreakdown;
+                    const modCode = WIDGET_CODES[widget.id] || 'MOD';
 
                     return (
                       <motion.section
@@ -1723,61 +1771,60 @@ export default function App() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.985 }}
                         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                        className={`${spanClass} h-full rounded-xl border bg-white shadow-sm overflow-hidden flex flex-col ${
+                        className={`${spanClass} h-full rounded-lg border bg-[#FAF9F6] overflow-hidden flex flex-col ${
                           isCardProtected
-                            ? 'border-amber-400 border-t-[3px] border-t-amber-500 ring-1 ring-amber-200'
+                            ? 'border-[#FF4D00] border-t-[3px] border-t-[#FF4D00] shadow-[0_2px_0_#FF4D00]'
                             : isUrgentCard
-                              ? 'border-rose-300 border-t-[3px] border-t-rose-600'
-                              : widget.isPinned
-                                ? `border-slate-700 ${visual.topBorder}`
-                                : `border-slate-200/90 ${visual.topBorder}`
+                              ? 'border-[#FF4D00] border-t-[3px] border-t-[#FF4D00] shadow-[0_2px_0_#D8C8BF]'
+                              : isPriorityCard
+                                ? 'border-[#161614] border-t-[3px] border-t-[#FF4D00] shadow-[0_2px_0_#C2BDB1]'
+                                : widget.isPinned
+                                  ? 'border-[#161614] border-t-[3px] border-t-[#161614] shadow-[0_2px_0_#C2BDB1]'
+                                  : 'border-[#C8C3B7] shadow-[0_1.5px_0_#CBC6BA]'
                         }`}
                       >
-                        {/* Widget Container Header UI */}
+                        {/* Tactile Module Header */}
                         <div
                           className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 ${
-                            isCardProtected
-                              ? 'border-amber-100 bg-amber-50/70'
-                              : isUrgentCard
-                                ? 'border-rose-100 bg-rose-50/50'
-                                : 'border-slate-100 bg-slate-50/60'
+                            isUrgentCard || isCardProtected
+                              ? 'border-[#F3D2C3] bg-[#FFF5F0]'
+                              : 'border-[#E2DED5] bg-[#F2EFE9]'
                           }`}
                         >
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <span
-                              className={`h-2 w-2 rounded-full shrink-0 ${visual.dot}`}
+                              className={`h-2 w-2 rounded-full shrink-0 ${
+                                isUrgentCard || isPriorityCard || isCardProtected
+                                  ? 'bg-[#FF4D00]'
+                                  : 'bg-[#161614]'
+                              }`}
                             />
+                            <span className="font-mono-num text-[9.5px] font-semibold text-[#7A766C] hidden sm:inline">
+                              {modCode}
+                            </span>
                             <h2
-                              className={`font-semibold text-slate-900 truncate ${
+                              className={`font-semibold text-[#161614] truncate ${
                                 isFocusMood ? 'text-base' : 'text-[12.5px]'
                               }`}
                             >
                               {widget.title}
                             </h2>
 
-                            {!isStaticCompare && widget.state === 'expanded' && (
-                              <span
-                                className={`rounded-full px-2 py-0.25 text-[9px] font-semibold tracking-wide ${
-                                  isUrgentCard
-                                    ? 'bg-rose-600 text-white'
-                                    : 'bg-indigo-600 text-white'
-                                }`}
-                              >
-                                Priority
+                            {isPriorityCard && (
+                              <span className="font-mono-num rounded bg-[#FF4D00] px-1.5 py-0.25 text-[9px] font-bold uppercase tracking-wider text-white">
+                                PRIORITY
                               </span>
                             )}
 
                             {!isStaticCompare && widget.reason && (
-                              <span
-                                className={`hidden sm:inline-block rounded-md border px-1.5 py-0.5 text-[9.5px] font-medium ${visual.badge}`}
-                              >
+                              <span className="hidden sm:inline-block font-mono-num rounded border border-[#D4CFC4] bg-[#FAF9F6] px-1.5 py-0.25 text-[9px] font-medium text-[#5C584F]">
                                 {widget.reason}
                               </span>
                             )}
 
                             {isCardProtected && (
-                              <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[8.5px] font-semibold text-white">
-                                Holding Card
+                              <span className="font-mono-num rounded bg-[#161614] px-1.5 py-0.25 text-[8.5px] font-bold uppercase text-[#FF4D00]">
+                                LOCKED
                               </span>
                             )}
                           </div>
@@ -1785,18 +1832,18 @@ export default function App() {
                           <div className="flex items-center gap-1.5">
                             {widget.behaviorHeat > 0 && !isStaticCompare && (
                               <span
-                                title="Recent interaction visual weighting applied"
-                                className="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.25 text-[9.5px] font-medium text-emerald-700 flex items-center gap-1"
+                                title="Recent interaction weighting applied"
+                                className="font-mono-num rounded border border-[#161614] bg-[#161614] px-1.5 py-0.25 text-[9px] font-semibold text-[#FAF9F6] flex items-center gap-1"
                               >
-                                <span className="h-1.5 w-1.5 bg-emerald-500 rounded-full inline-block" />
-                                Active Focus
+                                <span className="h-1.5 w-1.5 bg-[#FF4D00] rounded-full inline-block" />
+                                ACTIVE FOCUS
                               </span>
                             )}
 
                             {!isStaticCompare && (
                               <>
                                 {widget.isPinned && recipe.gridColumns === 12 && (
-                                  <div className="hidden sm:flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                                  <div className="hidden sm:flex items-center rounded border border-[#C6C1B5] bg-[#FAF9F6] overflow-hidden">
                                     {SPAN_CHOICES.map(({ span, label }) => (
                                       <button
                                         key={span}
@@ -1804,10 +1851,10 @@ export default function App() {
                                           handleSpanLockChange(widget.id, span)
                                         }
                                         title={`Set Width (${span}/12 Column)`}
-                                        className={`px-1.5 py-0.25 text-[9.5px] font-medium cursor-pointer transition-colors ${
+                                        className={`font-mono-num px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer transition-colors ${
                                           widget.colSpan === span
-                                            ? 'bg-indigo-600 text-white'
-                                            : 'text-slate-500 hover:bg-slate-50'
+                                            ? 'bg-[#161614] text-white'
+                                            : 'text-[#646057] hover:bg-[#EFECE6]'
                                         }`}
                                       >
                                         {label}
@@ -1823,10 +1870,10 @@ export default function App() {
                                       ? 'Release Pin'
                                       : 'Pin card to top grid rows'
                                   }
-                                  className={`rounded-lg border p-1 cursor-pointer transition-colors ${
+                                  className={`rounded border p-1 cursor-pointer transition-colors ${
                                     widget.isPinned
-                                      ? 'border-indigo-600 bg-indigo-600 text-white'
-                                      : 'border-slate-200 bg-white text-slate-400 hover:border-indigo-400 hover:text-indigo-700'
+                                      ? 'border-[#161614] bg-[#161614] text-[#FF4D00]'
+                                      : 'border-[#CFCAC0] bg-[#FAF9F6] text-[#6A665C] hover:border-[#161614] hover:text-[#161614]'
                                   }`}
                                 >
                                   <Pin className="h-3 w-3" />
@@ -1835,7 +1882,7 @@ export default function App() {
                                 <button
                                   onClick={() => handleDismiss(widget.id)}
                                   title="Dismiss card"
-                                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-300 hover:text-rose-600 cursor-pointer transition-colors"
+                                  className="rounded border border-[#CFCAC0] bg-[#FAF9F6] p-1 text-[#6A665C] hover:border-[#FF4D00] hover:text-[#FF4D00] cursor-pointer transition-colors"
                                 >
                                   <EyeOff className="h-3 w-3" />
                                 </button>
@@ -1844,29 +1891,29 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* X-Ray Inline Header metadata overlay */}
+                        {/* Recessed OLED X-Ray Formula Bar */}
                         {showXray && (
-                          <div className="border-b border-slate-800 bg-slate-900 px-4 py-1 font-mono-num text-[9.5px] text-slate-100 flex flex-wrap items-center justify-between gap-1 shadow-inner">
+                          <div className="border-b border-[#26282C] bg-[#0D0E10] px-4 py-1.5 font-mono-num text-[9.5px] text-[#EAE6DC] flex flex-wrap items-center justify-between gap-1">
                             <span>
-                              Base {b.base} + Match {b.intentBoost} + Outage{' '}
-                              {b.urgencyBoost} + Feed {b.behaviorBoost}
+                              BASE {b.base} + TASK {b.intentBoost} + OUTAGE{' '}
+                              {b.urgencyBoost} + CLICK {b.behaviorBoost}
                               {b.pinDelta !== 0
-                                ? ` + Lock ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
+                                ? ` + PIN ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
                                 : ''}{' '}
-                              = <strong>{widget.score}/100</strong>
+                              = <strong className="text-[#FF4D00]">{widget.score}/100</strong>
                             </span>
-                            <span className="text-slate-400">
+                            <span className="text-[#9E9A8F]">
                               R{widget.rowIndex} · {widget.colSpan}/12c ·{' '}
                               {widget.hysteresisHeld
-                                ? 'Hysteresis Locked'
+                                ? 'HYSTERESIS'
                                 : widget.constraintMode}
                             </span>
                           </div>
                         )}
 
-                        {/* Sub-Card Core Injector wrapper */}
+                        {/* Module Body */}
                         <div
-                          className={`flex-1 ${
+                          className={`flex-1 bg-white/85 ${
                             widget.state === 'compact'
                               ? 'px-4 py-3'
                               : isFocusMood
@@ -1888,7 +1935,7 @@ export default function App() {
               </div>
             </LayoutGroup>
 
-            {/* Desktop Inspector Drawer Sidebar */}
+            {/* Desktop Engine Inspector */}
             {showInspector && (
               <div className="hidden xl:block">
                 <MorphInspector
