@@ -24,6 +24,9 @@ import {
   ChevronDown,
   Sparkles,
   ArrowRight,
+  PanelLeft,
+  Layers,
+  HelpCircle,
 } from 'lucide-react';
 import { failedTransactions } from './data/mockData';
 import {
@@ -65,6 +68,14 @@ const WIDGET_COMPONENTS = {
   settlement_batches: SettlementBatchesWidget,
   channel_breakdown: ChannelBreakdownWidget,
   support_queue: SupportQueueWidget,
+};
+
+const PRESET_HINTS = {
+  overview: 'Balanced KPIs & rail health',
+  incident: 'Surfaces failed UPI & logs',
+  settlements: 'Expands NEFT/IMPS payouts',
+  support: 'Prioritizes merchant tickets',
+  focus: 'Single-column calm reading',
 };
 
 const COL_SPAN_CLASSES = {
@@ -219,6 +230,8 @@ export default function App() {
   const [liveSpike, setLiveSpike] = useState(urlHydration?.liveSpike ?? false);
   const [isStaticCompare, setIsStaticCompare] = useState(false);
 
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showInspector, setShowInspector] = useState(false);
   const [showQuickGuide, setShowQuickGuide] = useState(!urlHydration);
   const [showXray, setShowXray] = useState(urlHydration?.showXray ?? false);
@@ -523,6 +536,7 @@ export default function App() {
   function applyTourStep(stepIdx) {
     bypassLockRef.current = true;
     setShowQuickGuide(false);
+    setMobileSidebarOpen(false);
     setTourStep(stepIdx);
 
     if (stepIdx === 0) {
@@ -573,6 +587,7 @@ export default function App() {
   }, [tourStep]);
 
   function handleToggleTour() {
+    setMobileSidebarOpen(false);
     if (tourStep !== null) {
       if (tourTimerRef.current) clearTimeout(tourTimerRef.current);
       setTourStep(null);
@@ -734,6 +749,7 @@ export default function App() {
     setQuery('');
     setActivePreset(presetId);
     setAccessibleMode(presetId === 'focus');
+    setMobileSidebarOpen(false);
   }
 
   function handleToggleFocus() {
@@ -754,6 +770,7 @@ export default function App() {
     setIsStaticCompare(false);
     setAccessibleMode(false);
     setQuery('');
+    setMobileSidebarOpen(false);
 
     const currentlyActive = spikeInjected || liveSpike;
     if (!currentlyActive) {
@@ -899,6 +916,7 @@ export default function App() {
     bypassLockRef.current = true;
     skipHistoryRef.current = true;
     setControlsOpen(false);
+    setMobileSidebarOpen(false);
     setTourStep(null);
     setDemoLockWidgetId(null);
     setHoveredWidgetId(null);
@@ -939,6 +957,151 @@ export default function App() {
     (isFocusMood ? 1 : 0) +
     (!antiThrashEnabled ? 1 : 0);
 
+  function renderSidebarContent(isMobileDrawer = false) {
+    return (
+      <div className="flex flex-col h-full justify-between gap-4 p-3.5 text-slate-800">
+        <div className="space-y-4">
+          {/* Plain-English Product Explainer */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900">
+                <HelpCircle className="h-3.5 w-3.5 text-slate-700" />
+                What is WebMorph?
+              </span>
+              {isMobileDrawer && (
+                <button
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className="rounded-md p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+                  aria-label="Close guide sidebar"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-slate-600">
+              A <strong>self-adapting FinTech dashboard</strong>. Pick a task or simulate a bank outage—cards automatically resize, rise to the top, and hide clutter while locking steady under your cursor.
+            </p>
+          </div>
+
+          {/* Workspace Modes */}
+          <div className="space-y-1.5">
+            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Workspace Modes
+            </p>
+            <nav className="space-y-1">
+              {PRESET_INTENTS.map((preset) => {
+                const isActive = !isStaticCompare && recipe.intentId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() => handlePresetSelect(preset.id)}
+                    className={`w-full text-left rounded-xl px-2.5 py-2 transition-colors cursor-pointer border ${
+                      isActive
+                        ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                        : 'border-transparent hover:border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{preset.label}</div>
+                    <div
+                      className={`text-[10px] mt-0.5 ${
+                        isActive ? 'text-slate-300' : 'text-slate-400'
+                      }`}
+                    >
+                      {PRESET_HINTS[preset.id] || 'Dynamic priority view'}
+                    </div>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* 1-Click Live Experiments */}
+          <div className="space-y-1.5">
+            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Test Adaptive Engine
+            </p>
+            <div className="space-y-1.5">
+              <button
+                onClick={handleToggleLiveSpike}
+                className={`w-full flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                  spikeInjected || liveSpike
+                    ? 'border-red-600 bg-red-600 text-white'
+                    : 'border-red-200 bg-red-50/70 text-red-800 hover:bg-red-100'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5" />
+                  {spikeInjected || liveSpike ? 'Fix Bank Outage' : 'Simulate Bank Outage'}
+                </span>
+                <ArrowRight className="h-3 w-3" />
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowXray((x) => !x);
+                  setMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                  showXray
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <ScanSearch className="h-3.5 w-3.5" />
+                  Show Score Math (X-Ray)
+                </span>
+                <span className="font-mono-num text-[10px]">
+                  {showXray ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsStaticCompare((s) => !s);
+                  setMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                  isStaticCompare
+                    ? 'border-amber-500 bg-amber-500 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Columns2 className="h-3.5 w-3.5" />
+                  Compare vs. Static UI
+                </span>
+                <span className="font-mono-num text-[10px]">
+                  {isStaticCompare ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Live Engine Status */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1 text-[11px]">
+          <div className="flex items-center justify-between font-semibold text-slate-800">
+            <span className="inline-flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5 text-emerald-600" />
+              Active Layout State
+            </span>
+            <span className="font-mono-num text-[10px] text-slate-500">
+              {isStaticCompare ? '8/8' : `${recipe.visibleCount}/8`}
+            </span>
+          </div>
+          <p className="text-[10.5px] text-slate-500 leading-snug">
+            {isStaticCompare
+              ? 'Static mode: all 8 widgets forced into fixed equal boxes.'
+              : isAlertMood
+                ? 'Outage Recovery: failed UPI & gateway logs promoted to top.'
+                : `${recipe.intentLabel} · ${recipe.hiddenCount} low-priority cards tucked away.`}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#f1f5f9] text-slate-900 flex flex-col">
       {/* Dynamic Header */}
@@ -951,6 +1114,26 @@ export default function App() {
       >
         <div className="w-full mx-auto px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
+            {/* Sidebar Toggle (Desktop & Mobile) */}
+            <button
+              onClick={() => {
+                if (window.innerWidth >= 1024) {
+                  setDesktopSidebarOpen((s) => !s);
+                } else {
+                  setMobileSidebarOpen((s) => !s);
+                }
+              }}
+              title="Toggle Navigation & Guide Sidebar"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                isAlertMood
+                  ? 'border-red-700 bg-red-900 text-white hover:bg-red-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <PanelLeft className="h-3.5 w-3.5" />
+              <span className="lg:hidden">Guide</span>
+            </button>
+
             <div
               className={`h-7 w-7 rounded-lg flex items-center justify-center font-mono-num text-[11px] font-extrabold ${
                 isAlertMood ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'
@@ -980,7 +1163,7 @@ export default function App() {
                 )}
               </div>
               <p className={`text-[10px] ${isAlertMood ? 'text-red-200' : 'text-slate-500'}`}>
-                Adaptive Payment Ops Command
+                Self-Adapting FinTech Payment Operations Dashboard
               </p>
             </div>
           </div>
@@ -1082,7 +1265,7 @@ export default function App() {
                       className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11.5px] hover:bg-slate-50 cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <ScanSearch className="h-3.5 w-3.5 text-slate-500 animate-pulse" />
+                        <ScanSearch className="h-3.5 w-3.5 text-slate-500" />
                         Show Score Math (X-Ray)
                       </span>
                       <span className="font-mono-num text-[9px] font-semibold text-slate-900">
@@ -1145,7 +1328,7 @@ export default function App() {
                     >
                       <span className="inline-flex items-center gap-2">
                         {copiedUrl ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600 animate-scale" />
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
                         ) : (
                           <Share2 className="h-3.5 w-3.5 text-slate-500" />
                         )}
@@ -1157,7 +1340,7 @@ export default function App() {
                       onClick={handleResetSession}
                       className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11.5px] text-red-600 hover:bg-red-50 cursor-pointer"
                     >
-                      <RotateCcw className="h-3.5 w-3.5 animate-spin-reverse" />
+                      <RotateCcw className="h-3.5 w-3.5" />
                       Reset Workspace
                     </button>
                   </div>
@@ -1170,7 +1353,7 @@ export default function App() {
         {/* Failover Alert Ribbon */}
         {isAlertMood && (
           <div className="border-t border-red-800 bg-red-600 px-4 sm:px-6 py-1.5 text-xs text-white">
-            <div className="w-full mx-auto px-4 lg:px-6 flex flex-wrap items-center justify-between gap-2">
+            <div className="w-full mx-auto px-2 lg:px-4 flex flex-wrap items-center justify-between gap-2">
               <span>
                 <strong>Bank Outage:</strong> Latency spiked to <strong className="font-mono-num">{telemetry.latencyMs} ms</strong> — Failed Payment & Gateway health cards prioritized below.
               </span>
@@ -1182,416 +1365,27 @@ export default function App() {
         )}
       </header>
 
-      {/* Grid Layout Canvas */}
-      <main className="w-full mx-auto px-3 sm:px-5 lg:px-6 py-3 flex-1 flex flex-col justify-start">
-        {/* Onboarding Guide Widget */}
-        {showQuickGuide && !isStaticCompare && (
-          <div className="mb-4 rounded-xl border border-slate-200/80 bg-white p-3 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 animate-fade-in">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-slate-800 shrink-0" />
-                <h2 className="text-xs font-semibold text-slate-900">
-                  How to test WebMorph: picker task presets below or type a custom scenario.
-                </h2>
-              </div>
-              <p className="text-[11px] text-slate-500 leading-normal">
-                This operations portal is adaptive—it filters, sizes, and packs UI widgets dynamically according to what requires immediate resolution.
-              </p>
-            </div>
+      {/* Mobile Slide-Over Guide & Navigation Drawer */}
+      {mobileSidebarOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex bg-slate-900/40 backdrop-blur-[1px]">
+          <aside className="w-72 max-w-[85vw] bg-white h-full shadow-xl border-r border-slate-200 overflow-y-auto">
+            {renderSidebarContent(true)}
+          </aside>
+          <div
+            className="flex-1"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+        </div>
+      )}
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                onClick={() => handleQueryChange('Why are HDFC UPI payments failing?')}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:border-slate-900 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
-              >
-                Fix failing UPI
-                <ArrowRight className="h-3 w-3" />
-              </button>
-
-              <button
-                onClick={() => handlePresetSelect('settlements')}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:border-slate-900 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
-              >
-                Approve payouts
-                <ArrowRight className="h-3 w-3" />
-              </button>
-
-              <button
-                onClick={handleToggleLiveSpike}
-                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
-              >
-                Trigger Bank Spike
-                <ArrowRight className="h-3 w-3" />
-              </button>
-
-              <button
-                onClick={() => setShowQuickGuide(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                aria-label="Dismiss guide"
-                title="Dismiss Walkthrough Helper"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Input Bar Card */}
-        <section className="mb-3.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs space-y-2.5">
-          <div className="flex flex-col md:flex-row md:items-center gap-2">
-            <div className="relative flex-1 flex items-center">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 font-bold" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => handleQueryChange(e.target.value)}
-                placeholder="Ask WebMorph to configure your workspace (e.g., 'failing transactions', 'disputed payout', 'complaints')..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8.5 pr-14 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:bg-white focus:outline-none transition-colors"
-              />
-              {query && (
-                <button
-                  onClick={() => handleQueryChange('')}
-                  className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  aria-label="Clear search box"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-              <button
-                onClick={handleVoiceIntent}
-                title={isListening ? 'Stop mic input' : 'Speak intent query'}
-                className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md border p-1 cursor-pointer transition-colors ${
-                  isListening
-                    ? 'border-red-500 bg-red-600 text-white animate-pulse'
-                    : 'border-slate-100 bg-white text-slate-400 hover:border-slate-400 hover:text-slate-800'
-                }`}
-                aria-label="Toggle voice query input"
-              >
-                {isListening ? (
-                  <MicOff className="h-3 w-3" />
-                ) : (
-                  <Mic className="h-3 w-3" />
-                )}
-              </button>
-            </div>
-
-            <div className="text-[10px] text-slate-400 font-mono-num md:pl-2 shrink-0">
-              {isStaticCompare ? (
-                <span>all 8 module tiles loaded</span>
-              ) : (
-                <span>
-                  showing <strong>{recipe.visibleCount} of 8</strong> cards · {recipe.hiddenCount} tucked
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex flex-wrap items-center gap-1">
-              {PRESET_INTENTS.map((preset) => {
-                const isActive = !isStaticCompare && recipe.intentId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    onClick={() => handlePresetSelect(preset.id)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
-                      isActive
-                        ? 'bg-slate-900 text-white font-semibold'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {lastFeedback && !isStaticCompare && (
-              <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-700 animate-fade-in-down">
-                <CheckCircle2 className="h-3 w-3 shrink-0" />
-                <span>{lastFeedback}</span>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Global Alert Strip warning */}
-        <TelemetryBar
-          telemetry={telemetry}
-          streamRunning={streamRunning}
-          onToggleStream={() => setStreamRunning((r) => !r)}
-          reroutedToAxis={liveState.reroutedToAxis}
-          preMorphSeconds={preMorphSeconds}
-          onMorphNow={() => {
-            bypassLockRef.current = true;
-            setPreMorphSeconds(null);
-            setActivePreset('overview');
-            setQuery('');
-            setLiveSpike(true);
-            setLastFeedback('Outage layout switch morph confirmed.');
-          }}
-          onHoldLayout={() => {
-            setPreMorphSeconds(null);
-            setAnomalyHeld(true);
-            setLastFeedback('Supressed automated layout shifts.');
-          }}
-          tourStep={tourStep}
-          tourSteps={TOUR_STEPS}
-          onNextTourStep={() => {
-            if (tourStep !== null && tourStep < TOUR_STEPS.length - 1) {
-              applyTourStep(tourStep + 1);
-            }
-          }}
-          onStopTour={handleToggleTour}
-        />
-
-        {/* Comparison Strip Notice */}
-        {isStaticCompare && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 animate-fade-in">
-            <span>
-              <strong>Unconstrained Static Grid</strong> · Grid optimization disabled. Check comparison then switch layout.
-            </span>
-            <button
-              onClick={() => setIsStaticCompare(false)}
-              className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-            >
-              Restore Adaptive UI
-            </button>
-          </div>
-        )}
-
-        {/* Anti-Thrash warning info */}
-        {hasQueuedMorph && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950 animate-fade-in">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600 animate-pulse" />
-              <span>
-                <strong>Layout updates held:</strong> A live re-ranking wants to change sizes. Release cursor from <strong>{getWidgetTitle(activeLockWidgetId)}</strong> to apply.
-                {queuedDiffs.length > 0 && (
-                  <span className="font-mono-num text-[11px] text-amber-800">
-                    {' '}
-                    ({queuedDiffs.join(' · ')})
-                  </span>
-                )}
-              </span>
-            </div>
-            <button
-              onClick={flushQueuedMorphNow}
-              className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer transition-colors"
-            >
-              Apply now
-            </button>
-          </div>
-        )}
-
-        <div
-          className={`grid grid-cols-1 gap-4.5 items-start flex-1 ${
-            showInspector ? 'xl:grid-cols-[1fr_310px]' : ''
-          }`}
-        >
-          {/* Main Module Layout wrapper */}
-          <LayoutGroup>
-            <div
-              className={
-                !isStaticCompare && recipe.gridColumns === 1
-                  ? 'grid grid-cols-1 gap-4 max-w-3xl mx-auto w-full'
-                  : 'grid grid-cols-1 lg:grid-cols-12 gap-4.5 items-stretch grid-flow-dense'
-              }
-            >
-              <AnimatePresence mode="popLayout">
-                {displayedWidgets.map((widget) => {
-                  const WidgetComponent = WIDGET_COMPONENTS[widget.id];
-                  if (!WidgetComponent) return null;
-
-                  const spanClass =
-                    !isStaticCompare && recipe.gridColumns === 1
-                      ? 'col-span-1'
-                      : COL_SPAN_CLASSES[widget.colSpan] || 'lg:col-span-6';
-
-                  const isUrgentCard =
-                    isAlertMood &&
-                    (widget.id === 'failed_txns' ||
-                      widget.id === 'root_cause_logs');
-
-                  const isCardProtected =
-                    hasQueuedMorph && activeLockWidgetId === widget.id;
-
-                  const b = widget.scoreBreakdown;
-
-                  return (
-                    <motion.section
-                      key={widget.id}
-                      layout
-                      onMouseEnter={() => {
-                        if (antiThrashEnabled && !isStaticCompare) {
-                          setHoveredWidgetId(widget.id);
-                        }
-                      }}
-                      onMouseLeave={() => {
-                        setHoveredWidgetId((prev) =>
-                          prev === widget.id ? null : prev
-                        );
-                      }}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.985 }}
-                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                      className={`${spanClass} h-full rounded-xl border bg-white shadow-xs overflow-hidden flex flex-col ${
-                        isCardProtected
-                          ? 'border-amber-400 ring-1 ring-amber-100 shadow-sm'
-                          : isUrgentCard
-                            ? 'border-red-350 shadow-sm animate-flash-card'
-                            : widget.isPinned
-                              ? 'border-slate-800 shadow-sm'
-                              : 'border-slate-200'
-                      }`}
-                    >
-                      {/* Widget Container Header UI */}
-                      <div
-                        className={`flex flex-wrap items-center justify-between gap-1 border-b px-3.5 py-2.5 ${
-                          isCardProtected
-                            ? 'border-amber-100 bg-amber-50/70'
-                            : isUrgentCard
-                              ? 'border-red-100 bg-red-50/50'
-                              : 'border-slate-100/80 bg-slate-50/50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <h2
-                            className={`font-semibold text-slate-900 truncate ${
-                              isFocusMood ? 'text-base' : 'text-[12.5px]'
-                            }`}
-                          >
-                            {widget.title}
-                          </h2>
-
-                          {!isStaticCompare && widget.state === 'expanded' && (
-                            <span
-                              className={`rounded-full px-2 py-0.25 text-[9px] font-semibold tracking-wide ${
-                                isUrgentCard
-                                  ? 'bg-red-100 text-red-800'
-                                  : 'bg-slate-900 text-white'
-                              }`}
-                            >
-                              Priority
-                            </span>
-                          )}
-
-                          {isCardProtected && (
-                            <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[8.5px] font-semibold text-white">
-                              Holding Card
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          {widget.behaviorHeat > 0 && !isStaticCompare && (
-                            <span
-                              title="Recent interaction visual weighting applied"
-                              className="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.25 text-[9.5px] font-medium text-emerald-700 flex items-center gap-0.5"
-                            >
-                              <span className="h-1 w-1 bg-emerald-500 rounded-full inline-block animate-ping" />
-                              Focus Focus
-                            </span>
-                          )}
-
-                          {!isStaticCompare && (
-                            <>
-                              {widget.isPinned && recipe.gridColumns === 12 && (
-                                <div className="hidden sm:flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                                  {SPAN_CHOICES.map(({ span, label }) => (
-                                    <button
-                                      key={span}
-                                      onClick={() =>
-                                        handleSpanLockChange(widget.id, span)
-                                      }
-                                      title={`Set Width (${span}/12 Column)`}
-                                      className={`px-1.5 py-0.25 text-[9.5px] font-medium cursor-pointer transition-colors ${
-                                        widget.colSpan === span
-                                          ? 'bg-slate-900 text-white'
-                                          : 'text-slate-500 hover:bg-slate-50'
-                                      }`}
-                                    >
-                                      {label}
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-
-                              <button
-                                onClick={() => handleTogglePin(widget.id)}
-                                title={
-                                  widget.isPinned
-                                    ? 'Release Pin'
-                                    : 'Pin card to top grid rows'
-                                }
-                                className={`rounded-lg border p-1 cursor-pointer transition-colors ${
-                                  widget.isPinned
-                                    ? 'border-slate-900 bg-slate-900 text-white'
-                                    : 'border-slate-200 bg-white text-slate-400 hover:border-slate-400 hover:text-slate-800'
-                                }`}
-                              >
-                                <Pin className="h-3 w-3" />
-                              </button>
-
-                              <button
-                                onClick={() => handleDismiss(widget.id)}
-                                title="Dismiss card"
-                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-red-300 hover:text-red-600 cursor-pointer transition-colors"
-                              >
-                                <EyeOff className="h-3 w-3" />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* X-Ray Inline Header metadata overlay */}
-                      {showXray && (
-                        <div className="border-b border-slate-800 bg-slate-900 px-3.5 py-1 font-mono-num text-[9.5px] text-slate-100 flex flex-wrap items-center justify-between gap-1 shadow-inner">
-                          <span>
-                            Base {b.base} + Match {b.intentBoost} + Outage{' '}
-                            {b.urgencyBoost} + Feed {b.behaviorBoost}
-                            {b.pinDelta !== 0
-                              ? ` + Lock ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
-                              : ''}{' '}
-                            = <strong>{widget.score}/100</strong>
-                          </span>
-                          <span className="text-slate-400">
-                            R{widget.rowIndex} · {widget.colSpan}/12c ·{' '}
-                            {widget.hysteresisHeld
-                              ? 'Hysteresis Locked'
-                              : widget.constraintMode}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Sub-Card Core Injector wrapper */}
-                      <div
-                        className={`flex-1 ${
-                          widget.state === 'compact'
-                            ? 'px-3.5 py-2.5'
-                            : isFocusMood
-                              ? 'p-4.5'
-                              : 'p-3.5'
-                        }`}
-                      >
-                        <WidgetComponent
-                          state={widget.state}
-                          accessibleMode={isFocusMood}
-                          liveState={liveState}
-                          onAction={handleWidgetAction}
-                        />
-                      </div>
-                    </motion.section>
-                  );
-                })}
-              </AnimatePresence>
-            </div>
-          </LayoutGroup>
-
-          {/* Collapsible Inspector Drawer Sidebar */}
-          {showInspector && (
+      {/* Mobile / Tablet Slide-Over Engine View Drawer */}
+      {showInspector && (
+        <div className="xl:hidden fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]">
+          <div
+            className="flex-1"
+            onClick={() => setShowInspector(false)}
+          />
+          <div className="w-85 max-w-[92vw] bg-slate-50 h-full shadow-xl border-l border-slate-200 overflow-y-auto p-3">
             <MorphInspector
               recipe={recipe}
               engineWeights={engineWeights}
@@ -1610,9 +1404,460 @@ export default function App() {
               onRestore={handleRestore}
               onClose={() => setShowInspector(false)}
             />
-          )}
+          </div>
         </div>
-      </main>
+      )}
+
+      {/* Main Shell: Left Navigation Sidebar + Adaptive Workspace */}
+      <div className="flex-1 flex w-full">
+        {desktopSidebarOpen && (
+          <aside className="hidden lg:block w-64 shrink-0 border-r border-slate-200/80 bg-white/90">
+            <div className="sticky top-12 h-[calc(100vh-3rem)] overflow-y-auto">
+              {renderSidebarContent(false)}
+            </div>
+          </aside>
+        )}
+
+        {/* Grid Layout Canvas */}
+        <main className="min-w-0 flex-1 px-3 sm:px-5 lg:px-6 py-3 flex flex-col justify-start">
+          {/* Onboarding Guide Widget */}
+          {showQuickGuide && !isStaticCompare && (
+            <div className="mb-3.5 rounded-xl border border-slate-200/80 bg-white p-3 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-slate-800 shrink-0" />
+                  <h2 className="text-xs font-semibold text-slate-900">
+                    How to test WebMorph: pick task presets below or type a custom scenario.
+                  </h2>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-normal">
+                  This operations portal is adaptive—it filters, sizes, and packs UI widgets dynamically according to what requires immediate resolution.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  onClick={() => handleQueryChange('Why are HDFC UPI payments failing?')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:border-slate-900 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
+                >
+                  Fix failing UPI
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+
+                <button
+                  onClick={() => handlePresetSelect('settlements')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:border-slate-900 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
+                >
+                  Approve payouts
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+
+                <button
+                  onClick={handleToggleLiveSpike}
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
+                >
+                  Trigger Bank Spike
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+
+                <button
+                  onClick={() => setShowQuickGuide(false)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                  aria-label="Dismiss guide"
+                  title="Dismiss Walkthrough Helper"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Input Bar Card */}
+          <section className="mb-3.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs space-y-2.5">
+            <div className="flex flex-col md:flex-row md:items-center gap-2">
+              <div className="relative flex-1 flex items-center">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 font-bold" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => handleQueryChange(e.target.value)}
+                  placeholder="Ask WebMorph to configure your workspace (e.g., 'failing transactions', 'disputed payout', 'complaints')..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8.5 pr-14 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:bg-white focus:outline-none transition-colors"
+                />
+                {query && (
+                  <button
+                    onClick={() => handleQueryChange('')}
+                    className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    aria-label="Clear search box"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  onClick={handleVoiceIntent}
+                  title={isListening ? 'Stop mic input' : 'Speak intent query'}
+                  className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md border p-1 cursor-pointer transition-colors ${
+                    isListening
+                      ? 'border-red-500 bg-red-600 text-white animate-pulse'
+                      : 'border-slate-100 bg-white text-slate-400 hover:border-slate-400 hover:text-slate-800'
+                  }`}
+                  aria-label="Toggle voice query input"
+                >
+                  {isListening ? (
+                    <MicOff className="h-3 w-3" />
+                  ) : (
+                    <Mic className="h-3 w-3" />
+                  )}
+                </button>
+              </div>
+
+              <div className="text-[10px] text-slate-400 font-mono-num md:pl-2 shrink-0">
+                {isStaticCompare ? (
+                  <span>all 8 module tiles loaded</span>
+                ) : (
+                  <span>
+                    showing <strong>{recipe.visibleCount} of 8</strong> cards · {recipe.hiddenCount} tucked
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
+                {PRESET_INTENTS.map((preset) => {
+                  const isActive = !isStaticCompare && recipe.intentId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      onClick={() => handlePresetSelect(preset.id)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                        isActive
+                          ? 'bg-slate-900 text-white font-semibold'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {lastFeedback && !isStaticCompare && (
+                <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" />
+                  <span>{lastFeedback}</span>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Global Alert Strip */}
+          <TelemetryBar
+            telemetry={telemetry}
+            streamRunning={streamRunning}
+            onToggleStream={() => setStreamRunning((r) => !r)}
+            reroutedToAxis={liveState.reroutedToAxis}
+            preMorphSeconds={preMorphSeconds}
+            onMorphNow={() => {
+              bypassLockRef.current = true;
+              setPreMorphSeconds(null);
+              setActivePreset('overview');
+              setQuery('');
+              setLiveSpike(true);
+              setLastFeedback('Outage layout switch morph confirmed.');
+            }}
+            onHoldLayout={() => {
+              setPreMorphSeconds(null);
+              setAnomalyHeld(true);
+              setLastFeedback('Suppressed automated layout shifts.');
+            }}
+            tourStep={tourStep}
+            tourSteps={TOUR_STEPS}
+            onNextTourStep={() => {
+              if (tourStep !== null && tourStep < TOUR_STEPS.length - 1) {
+                applyTourStep(tourStep + 1);
+              }
+            }}
+            onStopTour={handleToggleTour}
+          />
+
+          {/* Comparison Strip Notice */}
+          {isStaticCompare && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
+              <span>
+                <strong>Unconstrained Static Grid</strong> · Grid optimization disabled. Compare the clutter, then restore WebMorph.
+              </span>
+              <button
+                onClick={() => setIsStaticCompare(false)}
+                className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+              >
+                Restore Adaptive UI
+              </button>
+            </div>
+          )}
+
+          {/* Anti-Thrash warning info */}
+          {hasQueuedMorph && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600 animate-pulse" />
+                <span>
+                  <strong>Layout updates held:</strong> A live re-ranking wants to change sizes. Release cursor from <strong>{getWidgetTitle(activeLockWidgetId)}</strong> to apply.
+                  {queuedDiffs.length > 0 && (
+                    <span className="font-mono-num text-[11px] text-amber-800">
+                      {' '}
+                      ({queuedDiffs.join(' · ')})
+                    </span>
+                  )}
+                </span>
+              </div>
+              <button
+                onClick={flushQueuedMorphNow}
+                className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer transition-colors"
+              >
+                Apply now
+              </button>
+            </div>
+          )}
+
+          <div
+            className={`grid grid-cols-1 gap-4 items-start flex-1 ${
+              showInspector ? 'xl:grid-cols-[1fr_310px]' : ''
+            }`}
+          >
+            {/* Main Module Layout wrapper */}
+            <LayoutGroup>
+              <div
+                className={
+                  !isStaticCompare && recipe.gridColumns === 1
+                    ? 'grid grid-cols-1 gap-4 max-w-3xl mx-auto w-full'
+                    : 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch grid-flow-dense'
+                }
+              >
+                <AnimatePresence mode="popLayout">
+                  {displayedWidgets.map((widget) => {
+                    const WidgetComponent = WIDGET_COMPONENTS[widget.id];
+                    if (!WidgetComponent) return null;
+
+                    const spanClass =
+                      !isStaticCompare && recipe.gridColumns === 1
+                        ? 'col-span-1'
+                        : COL_SPAN_CLASSES[widget.colSpan] || 'lg:col-span-6';
+
+                    const isUrgentCard =
+                      isAlertMood &&
+                      (widget.id === 'failed_txns' ||
+                        widget.id === 'root_cause_logs');
+
+                    const isCardProtected =
+                      hasQueuedMorph && activeLockWidgetId === widget.id;
+
+                    const b = widget.scoreBreakdown;
+
+                    return (
+                      <motion.section
+                        key={widget.id}
+                        layout
+                        onMouseEnter={() => {
+                          if (antiThrashEnabled && !isStaticCompare) {
+                            setHoveredWidgetId(widget.id);
+                          }
+                        }}
+                        onMouseLeave={() => {
+                          setHoveredWidgetId((prev) =>
+                            prev === widget.id ? null : prev
+                          );
+                        }}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.985 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className={`${spanClass} h-full rounded-xl border bg-white shadow-xs overflow-hidden flex flex-col ${
+                          isCardProtected
+                            ? 'border-amber-400 ring-1 ring-amber-100 shadow-sm'
+                            : isUrgentCard
+                              ? 'border-red-300 shadow-sm'
+                              : widget.isPinned
+                                ? 'border-slate-800 shadow-sm'
+                                : 'border-slate-200'
+                        }`}
+                      >
+                        {/* Widget Container Header UI */}
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-1.5 border-b px-3.5 py-2.5 ${
+                            isCardProtected
+                              ? 'border-amber-100 bg-amber-50/70'
+                              : isUrgentCard
+                                ? 'border-red-100 bg-red-50/50'
+                                : 'border-slate-100/80 bg-slate-50/50'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <h2
+                              className={`font-semibold text-slate-900 truncate ${
+                                isFocusMood ? 'text-base' : 'text-[12.5px]'
+                              }`}
+                            >
+                              {widget.title}
+                            </h2>
+
+                            {!isStaticCompare && widget.state === 'expanded' && (
+                              <span
+                                className={`rounded-full px-2 py-0.25 text-[9px] font-semibold tracking-wide ${
+                                  isUrgentCard
+                                    ? 'bg-red-100 text-red-800'
+                                    : 'bg-slate-900 text-white'
+                                }`}
+                              >
+                                Priority
+                              </span>
+                            )}
+
+                            {!isStaticCompare && widget.reason && (
+                              <span className="hidden sm:inline-block rounded-md bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-500">
+                                {widget.reason}
+                              </span>
+                            )}
+
+                            {isCardProtected && (
+                              <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[8.5px] font-semibold text-white">
+                                Holding Card
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {widget.behaviorHeat > 0 && !isStaticCompare && (
+                              <span
+                                title="Recent interaction visual weighting applied"
+                                className="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.25 text-[9.5px] font-medium text-emerald-700 flex items-center gap-1"
+                              >
+                                <span className="h-1.5 w-1.5 bg-emerald-500 rounded-full inline-block" />
+                                Active Focus
+                              </span>
+                            )}
+
+                            {!isStaticCompare && (
+                              <>
+                                {widget.isPinned && recipe.gridColumns === 12 && (
+                                  <div className="hidden sm:flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                                    {SPAN_CHOICES.map(({ span, label }) => (
+                                      <button
+                                        key={span}
+                                        onClick={() =>
+                                          handleSpanLockChange(widget.id, span)
+                                        }
+                                        title={`Set Width (${span}/12 Column)`}
+                                        className={`px-1.5 py-0.25 text-[9.5px] font-medium cursor-pointer transition-colors ${
+                                          widget.colSpan === span
+                                            ? 'bg-slate-900 text-white'
+                                            : 'text-slate-500 hover:bg-slate-50'
+                                        }`}
+                                      >
+                                        {label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+
+                                <button
+                                  onClick={() => handleTogglePin(widget.id)}
+                                  title={
+                                    widget.isPinned
+                                      ? 'Release Pin'
+                                      : 'Pin card to top grid rows'
+                                  }
+                                  className={`rounded-lg border p-1 cursor-pointer transition-colors ${
+                                    widget.isPinned
+                                      ? 'border-slate-900 bg-slate-900 text-white'
+                                      : 'border-slate-200 bg-white text-slate-400 hover:border-slate-400 hover:text-slate-800'
+                                  }`}
+                                >
+                                  <Pin className="h-3 w-3" />
+                                </button>
+
+                                <button
+                                  onClick={() => handleDismiss(widget.id)}
+                                  title="Dismiss card"
+                                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-red-300 hover:text-red-600 cursor-pointer transition-colors"
+                                >
+                                  <EyeOff className="h-3 w-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* X-Ray Inline Header metadata overlay */}
+                        {showXray && (
+                          <div className="border-b border-slate-800 bg-slate-900 px-3.5 py-1 font-mono-num text-[9.5px] text-slate-100 flex flex-wrap items-center justify-between gap-1 shadow-inner">
+                            <span>
+                              Base {b.base} + Match {b.intentBoost} + Outage{' '}
+                              {b.urgencyBoost} + Feed {b.behaviorBoost}
+                              {b.pinDelta !== 0
+                                ? ` + Lock ${b.pinDelta > 0 ? `+${b.pinDelta}` : b.pinDelta}`
+                                : ''}{' '}
+                              = <strong>{widget.score}/100</strong>
+                            </span>
+                            <span className="text-slate-400">
+                              R{widget.rowIndex} · {widget.colSpan}/12c ·{' '}
+                              {widget.hysteresisHeld
+                                ? 'Hysteresis Locked'
+                                : widget.constraintMode}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Sub-Card Core Injector wrapper */}
+                        <div
+                          className={`flex-1 ${
+                            widget.state === 'compact'
+                              ? 'px-3.5 py-2.5'
+                              : isFocusMood
+                                ? 'p-4.5'
+                                : 'p-3.5'
+                          }`}
+                        >
+                          <WidgetComponent
+                            state={widget.state}
+                            accessibleMode={isFocusMood}
+                            liveState={liveState}
+                            onAction={handleWidgetAction}
+                          />
+                        </div>
+                      </motion.section>
+                    );
+                  })}
+                </AnimatePresence>
+              </div>
+            </LayoutGroup>
+
+            {/* Desktop Inspector Drawer Sidebar */}
+            {showInspector && (
+              <div className="hidden xl:block">
+                <MorphInspector
+                  recipe={recipe}
+                  engineWeights={engineWeights}
+                  onWeightChange={handleWeightChange}
+                  onResetWeights={() => {
+                    bypassLockRef.current = true;
+                    setEngineWeights({ ...DEFAULT_ENGINE_WEIGHTS });
+                  }}
+                  hasQueuedMorph={hasQueuedMorph}
+                  activeLockWidgetId={activeLockWidgetId}
+                  onDemoFocusLock={handleDemoFocusLock}
+                  totalLearnedSignals={totalLearnedSignals}
+                  morphHistory={morphHistory}
+                  onRollback={handleRollback}
+                  onTogglePin={handleTogglePin}
+                  onRestore={handleRestore}
+                  onClose={() => setShowInspector(false)}
+                />
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
